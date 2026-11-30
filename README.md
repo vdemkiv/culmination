@@ -1,2 +1,62 @@
-# culmination
-Culmination: plugin marketplace, installer and release downloads for Claude Code and Codex
+# Culmination
+
+Culmination takes a feature from idea to an evaluated, reviewed candidate inside Claude Code or Codex: Shape, Build, Evaluate and Engineering review, each held to its rules by one harness. It is for teams and product managers who want to build better and faster, with best practices built in and the review done before a pull request reaches a person.
+
+This repository is where Culmination is installed from: its plugin marketplace, the plugin's skills and hooks, the installer, and the prebuilt downloads under [Releases](https://github.com/vdemkiv/culmination/releases). It is an alpha.
+
+## Install
+
+### Claude Code
+
+Inside Claude Code (2.1.275 or later), in your project:
+
+```text
+/plugin marketplace add vdemkiv/culmination
+/plugin install culmination@culmination
+/plugin install culmination-progress@culmination
+```
+
+The second plugin is optional: it shows progress beside the chat. Then ask Claude to run `culmination setup` once. The first `culmination` command downloads the build for your machine (macOS and Linux, Apple silicon, arm64 and x86_64) and checks its SHA-256; `culmination setup` records the plugins in the project's `.claude/settings.json`, so teammates who open the project are offered them, prepares `.culmination/`, and installs the scanners the checks run.
+
+Then ask: **Run a Culmination review of HEAD**.
+
+### Codex, CI, or everything in one line
+
+From the Git project you want reviewed:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/vdemkiv/culmination/main/install.sh | sh
+```
+
+It sets up every host it finds (Claude Code, Codex), fetches the build, runs the setup and installs the scanners, never with `sudo`. Running it again is safe. For an unattended run, these answer everything it would ask:
+
+| Variable | What it does |
+|---|---|
+| `CULMINATION_HOST=claude` or `codex` | Set up one host only |
+| `CULMINATION_SHARING=private` or `shared` | Whether progress is shared through pull requests |
+| `CULMINATION_NO_TOOLS=1` | Do not install scanners now (`culmination tools --install` does it later) |
+| `CULMINATION_NO_LAUNCH=1` | Do not offer the first review at the end |
+
+Set a variable on the `sh` side of the pipe: `curl ... | CULMINATION_NO_TOOLS=1 sh`.
+
+### What the installer installs
+
+| What | Where |
+|---|---|
+| The `culmination` plugin and its `culmination-progress` mod | Claude Code, for this project only |
+| The same plugin, and a `culmination` link on your PATH | Codex, for your user |
+| The prebuilt `culmination` for your machine | `~/.culmination/bin/<version>/` |
+| The project's settings and its own folder | `.claude/settings.json`, `.culmination/` |
+| The scanners the checks run (gitleaks, semgrep, shellcheck, ruff and others; `culmination tools` lists them) | Your package manager's usual place, or `~/.local/bin` |
+
+## Use it
+
+In Claude Code the phases are `/culmination:shape`, `/culmination:build`, `/culmination:evaluate` and `/culmination:review`, or just ask in your own words. See [the Claude Code plugin](adapters/claude-code/README.md) for the hooks and the rules of a run, and [Codex](adapters/codex/README.md) for what differs there.
+
+## Problems and questions
+
+Open an [issue](https://github.com/vdemkiv/culmination/issues).
+
+## Terms
+
+Culmination is a commercial product. Copyright Volodymyr Demkiv, all rights reserved. During the alpha you may install and use it free of charge; the files here and the downloads are not open source. Its predecessor, [TaskPlane 1](https://github.com/vdemkiv/taskPlane), stays open source under its own name.

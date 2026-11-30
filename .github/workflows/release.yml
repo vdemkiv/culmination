@@ -1,0 +1,49 @@
+# Publishes a Culmination release from the bundles its private build pushed.
+#
+# The private repository's release job pushes two branches here with a deploy
+# key: incoming/<tag>, the plugin files of that version (the next commit of
+# main), and bundles/<tag>, this file plus the built bundles. This job checks
+# the bundles, publishes them as release <tag> on the incoming commit, and
+# removes the bundles branch. The private job then moves main to the incoming
+# commit, so the marketplace never offers a version before its downloads exist.
+name: release
+
+on:
+  push:
+    branches: ["bundles/v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=${GITHUB_REF_NAME#bundles/}
+          version=${tag#v}
+          git fetch --depth 1 origin "incoming/$tag"
+          sha=$(git rev-parse FETCH_HEAD)
+          plugin=$(git show "$sha:adapters/claude-code/.claude-plugin/plugin.json" |
+            sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+          [ "$plugin" = "$version" ] || { echo "incoming/$tag holds plugin $plugin, not $version" >&2; exit 1; }
+          for t in aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+            test -f "culmination-$version-$t.tar.gz" || { echo "no bundle for $t" >&2; exit 1; }
+            sha256sum --check --strict "culmination-$version-$t.tar.gz.sha256"
+          done
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --prerelease --target "$sha" --title "Culmination $version" \
+              --notes "Builds fetched by the culmination plugin and the installer. Install: see the README."
+          fi
+          gh release upload "$tag" culmination-"$version"-* --clobber
+          git push origin --delete "bundles/$tag"

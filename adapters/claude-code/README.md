@@ -1,0 +1,86 @@
+# Culmination for Claude Code
+
+Codex loads this same folder through `.codex-plugin/plugin.json` and `hooks/codex.json`; see [Culmination for Codex](../codex/README.md) for what differs there.
+
+A thin adapter. The `review` skill makes the session the Engineering phase agent, the `shape` skill makes it the Shape phase agent (requirements, design and plan, with two checkpoints), the `build` skill makes it the Build phase agent (the accepted plan's tasks, fanned out to helpers), the `evaluate` skill makes it the Evaluate phase agent (each accepted criterion proven on the candidate, read-only), and the `culmination` CLI is the harness that holds state and enforces the rules.
+
+## Hooks
+
+The hooks are plugin-level, so they apply to every phase and every agent of Culmination, and stay out of everything else. Each event calls `bin/culmination-hook <event>`, a small wrapper around `culmination hook <event>`:
+
+| Event | Entry point | What it does |
+| --- | --- | --- |
+| PreToolUse (shells, file edits, built-ins with side effects, every `mcp__` tool) | `culmination hook pre-tool` | The run's rules, below. Read-only tools such as Read, Grep, Glob, Agent and Skill never start the hook. |
+| SessionStart (startup, resume, clear, compact) | `culmination hook session-start` | After `/clear`, links the new session to the one that cleared (below). Adds a short summary of the active runs this session owns (run, phase, stage, missing reviews, open attempts, latest checkpoint, next action), so a fresh or compacted agent resumes from the harness. Nothing when there are none. |
+| SessionEnd | `culmination hook session-end` | Notes a `/clear` (reason `clear`) with the Claude Code process that ran it. Never blocks. |
+| UserPromptSubmit | `culmination hook user-prompt` | While the session owns an active run, keeps the user's latest prompt (bounded to 4 KB, last 20 per session) in `.culmination/local/host.sqlite3`, outside the command log. `decide` records a reference to it (row, time, SHA-256, and a caveat on how it was chosen), never the words. Claude Code also delivers background task notifications (`<task-notification>…`) and peer messages through this event, with the same fields as a typed prompt, so those are skipped by their leading tag. |
+| SubagentStart | `culmination hook subagent-start` | Records the subagent's id and type with the session. Never blocks. |
+| SubagentStop | `culmination hook subagent-stop` | Keeps a helper working while an attempt it checked or submitted under is still open, with the collector's last refusal as the reason. Lets it stop when `stop_hook_active` is set. |
+| Stop | `culmination hook stop` | Once per run revision, keeps the main session going when an Engineering run it owns has every review accepted but no current checkpoint. Never holds Shape, which pauses for the user by design. |
+
+### Isolation
+
+Culmination governs only registered sessions. `phase start` records `CLAUDE_CODE_SESSION_ID` (the id Claude Code passes to hooks as `session_id`; `--session <id>` overrides it) as the run's owner and registers that session with an empty marker file, `.culmination/local/sessions/<session_id>`. A session is registered while it owns an active run; the PreToolUse hook keeps the marker in step, adding it back if it is lost and removing it once the session's runs have ended.
+
+For every other session, each hook exits at once with no output: no denial, no question, no added context, no record in `.culmination/local/host.sqlite3`, and its subagents are neither rewritten nor held. In a project without `.culmination/local/state.sqlite3` the wrapper does not even run the binary. A run started outside a host session has no owner and binds no session. So other tools and plugins, TaskPlane 1.x included, never see Culmination outside its own runs.
+
+This includes Culmination's own commands: the confirmation on `culmination phase decide`, `dispose`, `amend`, `waive`, `allow-run`, `correct-check` and `abandon`, and the rule that subagents never change a run, apply only within a registered session.
+
+Within a registered session the rules apply to all of its subagents, so no helper can step around the run. Helper-only behaviour (the `--agent` rewrite, attempt ownership, being kept working until an attempt is finished) applies only to helpers of the session's own runs.
+
+`/clear` gives the session a new `session_id` (observed in Claude Code 2.1.319; `/compact` keeps it), and the SessionStart that follows carries no previous id. Both events come from the same Claude Code process, so SessionEnd notes the clearing session under that process id (`CLAUDE_PID`, passed on as `CULMINATION_HOST_PID`) and the next SessionStart with source `clear` from it, within two minutes, is recorded as its successor in `.culmination/local/host.sqlite3`. Every hook then acts for the first session of the chain, and `phase start` in the successor makes that session the owner, so runs stay owned across any number of `/clear`s. Without the side records (deleted, or a `/clear` they missed) the new session owns nothing and is unrestricted, as any other session.
+
+The rules:
+
+- While its run is in progress the session is read-only except the run's declared outputs and result files. Bash must be plain inspection. Read-only tools (Read, Grep, Glob, WebFetch, WebSearch, TodoWrite, ToolSearch, Skill, Agent, AskUserQuestion and similar) stay available; every other tool, including MCP tools and PowerShell, is denied until the run is published.
+- A Build run in progress keeps a normal shell, so builds and tests run. File edits are allowed only in the run's worktree (`.culmination/local/worktrees/<run>`, on branch `culmination/<run>`) under the plan's paths; a helper may edit only its own task's paths, after `culmination phase claim <run> <attempt>`. The snapshot refuses any diff outside the plan's paths.
+- `culmination phase decide`, `dispose`, `amend`, `waive`, `allow-run` and `abandon` in the main session ask the user to confirm, quoting the run, checkpoint and choice, so a choice is recorded only when the user agrees. One `dispose` call records one answer for all the findings it covers (several named, `--all`, or a file mapping each finding to its disposition), all or none, and the prompt quotes the file, so an answer such as "fix them all" is confirmed once. A headless run (`claude -p`) cannot ask, so the call is denied and the reason says nothing was recorded.
+- A review checkout is not a sandbox: a build or test check runs the change's dependencies and their install scripts as you. When the change under review alters what gets installed (dependencies, lockfile entries from outside a registry, install or build scripts), the run shows those signals at the start (`install_risk`) and holds the checks that execute code until you allow them (`culmination phase allow-run <run> --by <you>`), once per run and set of signals. Checks that only read files run as usual, and so does every review of a change that touches none of this. It reads the two commits only; it says where to look and does not judge the packages.
+- Evaluate is read-only like an Engineering review; its checks run only through `culmination phase check` and `regression`.
+- Subagents never start, assign, dispose, retarget, amend, publish, decide, abandon, snapshot, verify, run regression, accept or refuse tasks, or add corrective tasks. Their `culmination phase submit`, `check` and `claim` must be plain commands on their own; the hook adds `--agent <agent_id>`, and the first agent to check or submit an attempt owns it.
+- A session that owns no active run is otherwise unrestricted, so phases can run side by side.
+
+The hooks fail closed only for a registered session. If `culmination` is missing or fails, the wrapper denies that session's tool calls and says how to install it; other sessions, and projects without Culmination state, are never blocked. When the state cannot be read, the registered session's helpers are held to inspection and every other session is left alone. A payload that names no session is denied only while some session of the project is registered. PreToolUse also sets `onFailure: "block"`, so a hook that times out blocks the call.
+
+PreToolUse is matched to the tools Culmination governs, not `*`. A built-in tool Claude Code adds later is not on the list, so it is not held during a run until the list in `hooks/hooks.json` names it. The first run started in a project records the build that started it in `.culmination/local/binary.json` (its path and state format). The wrapper runs that build while it is still executable, so reinstalling the shared `culmination` with another state format does not break a project in progress; a different build that cannot read the state says which build to run. A newer build's first command that writes upgrades older state (after a backup beside it) and records itself as the project's build, since the older one can no longer read it. Reads (`phase list`, `status`, `show`, `ready`) never create, upgrade or write state: they refuse another format unchanged, and `culmination state migrate` upgrades on request. `CULMINATION_BIN` overrides both.
+
+## Cost and usage
+
+`culmination cost` shows what the runs used: tokens, an estimated cost at list prices, work time and helpers, per run, per phase, per feature and for the project (`page` is a table to show the user; `--feature <name>` and `--run <run>` narrow it). The numbers come from Claude Code's own session files, so nothing is sent anywhere and nothing needs setting up; a run whose files are gone shows as not measured, never as zero. The cost is an estimate from the token counts, not a bill: on a subscription nothing is charged per token. Each run's record, the feature's status page and, in a shared project, the pull request carry the same numbers. `culmination cost --measure` measures older runs whose session files are still on the machine.
+
+## A run left behind
+
+A run whose session ended before it finished stays active: its open attempts keep the session's rules and show in the progress pane. `culmination phase status <run>` lists each open attempt as `unclaimed` (no helper took it), `claimed` (its helper has not been seen to stop) or `stalled` (its helper stopped and left it open). When the user does not want to finish it, `culmination phase abandon <run> --by <user> --reason "<their words>"` ends it as `abandoned` without a checkpoint and closes its open attempts. It is the user's choice, confirmed like `decide`, and refused for a run that has already ended. A review's throwaway checkout is removed; a Build run's worktree and `culmination/<run>` branch are kept with the work. The session's registration lapses once it owns no other active run.
+
+## Install it per project
+
+Culmination is in neither the Claude Code plugin directory nor the Codex one; it comes from its own marketplace, the [`.claude-plugin/marketplace.json`](../../.claude-plugin/marketplace.json) of the public repository [vdemkiv/culmination](https://github.com/vdemkiv/culmination), which also holds the release downloads. Inside Claude Code (2.1.275 or later), in the project:
+
+```text
+/plugin marketplace add vdemkiv/culmination
+/plugin install culmination@culmination
+/plugin install culmination-progress@culmination
+```
+
+The plugin's first `culmination` command fetches the build; then have `culmination setup` run once, which shares the plugin with teammates through the project's settings and installs the scanners. The one-line installer does all of that in one go, and is the route for Codex and for CI. From the Git project you want reviewed:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/vdemkiv/culmination/main/install.sh | sh
+```
+
+It needs Claude Code, git and curl; everything it fetches is public, so no GitHub account is needed. Nothing is built: [`install.sh`](../../install.sh) adds the marketplace (or refreshes one already known) and installs, or updates, the plugin and its progress mod ([`culmination-progress`](../claude-code-mod/README.md): a pane, status line and band beside the chat) for this project only, fetches the prebuilt `culmination` for your machine into `~/.culmination/bin/<version>/`, runs `culmination setup`, installs every scanner a lens check can run and that is missing (`culmination tools --install`: with Homebrew, else pipx or uv, `npm -g`, `cargo install`, `go install`; never `sudo`; a failure only warns; `CULMINATION_NO_TOOLS=1` skips it; see [what the installer installs](../../README.md#what-the-installer-installs)), then offers to open Claude Code on a first Engineering review of HEAD (`CULMINATION_NO_LAUNCH=1` skips it).
+
+`culmination setup` edits only the project's `.claude/settings.json` and its `.culmination/` folder, and running it again changes nothing. It enables `culmination@culmination` and `culmination-progress@culmination`, disables TaskPlane 1 (`"taskplane@taskplane-marketplace": false`, since 1.x's own PreToolUse hook refuses `culmination …` commands), declares the marketplace (`extraKnownMarketplaces`, GitHub `vdemkiv/culmination`, branch `main`) unless one is declared already (one that still names the private source repository, where the marketplace lived through 2.0.0-alpha.6, is pointed at the public one), and prepares `.culmination/`: its own `.gitignore` keeps `.culmination/local/` (the run state) out of Git, `config.json` records the project as private or shared (`--sharing`, private unless said). A project set up by an older build keeps its state in `.taskplane2/` until its first writing command moves it into `.culmination/local/`. Your user settings and other projects are untouched.
+
+**Teammates.** Commit `.claude/settings.json` and `.culmination/`. A teammate who opens the project in Claude Code and trusts the folder is offered the marketplace and the plugin; the plugin's first `culmination` command fetches the build. They need nothing else, or they can run the same one command.
+
+**How the binary arrives.** Claude Code puts the plugin's `bin/` on the Bash tool's PATH, and `bin/culmination` is a launcher: it runs the release build matching the plugin's version, fetching `culmination-<version>-<target>.tar.gz` from release `v<version>` of the public repository with curl on first use and checking its SHA-256 (`CULMINATION_DOWNLOAD_URL` names another place that holds `<tag>/<asset>`). The bundle holds the binary with `lenses/`, `definitions/` and `checklists/`, which the binary finds beside itself. `~/.culmination/bin/culmination` links to the build the installer last installed, so the progress mod and Codex, which run outside the Bash tool's PATH, find it; the launcher makes that link only when there is none, so a project whose plugin is an older version never moves it back. Builds exist for macOS (Apple silicon and Intel) and Linux (x86_64 and arm64). The hook wrapper runs the build a project recorded in `.culmination/local/binary.json`, else `culmination` on PATH, else this launcher. `CULMINATION_BIN` overrides both, for a development build.
+
+
+## Try it
+
+In the project, ask for a review ("Run a Culmination review of HEAD") or to shape a feature ("Shape a login rate limit with Culmination"), then build it ("Build the login feature with Culmination") and, in a fresh session, evaluate it ("Evaluate the login build with Culmination"). Shape asks you questions as it drafts and stops at each checkpoint for your decision.
+
+Culmination stays silent for TaskPlane 1.x, but 1.x's own PreToolUse hook still matches `culmination …` commands and refuses them ("Workflow store is not initialized"), which is why setup disables 1.x for the project. A `.claude/settings.local.json` that enables 1.x again overrides that, and setup warns about it.
+
+`CULMINATION_HOME` points the binary at another folder with `lenses/` and `definitions/`; without it, a release build uses the folder beside itself and a source build its source tree.

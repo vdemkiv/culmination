@@ -1,0 +1,113 @@
+#!/bin/sh
+# Culmination hook wrapper: `culmination-hook <event> [host]` pipes the hook
+# payload to `culmination hook <event>`, with `--host <host>` when a host other
+# than Claude Code calls (Codex passes `codex`). In a project without Culmination state it
+# exits at once, silent, without running anything, so other tools and plugins
+# never see it. Claude Code lets a tool call through when a hook cannot run,
+# so this wrapper fails closed instead, but only for a session Culmination
+# governs: when the binary is missing or fails, a tool call of a session that
+# `phase start` registered (.culmination/local/sessions/<session_id>) is denied with
+# how to fix it. Every other session, and every other event, is never
+# blocked. The binary is CULMINATION_BIN when set; otherwise the build the
+# project's runs were started with, recorded in .culmination/local/binary.json, when it
+# is still executable; otherwise `culmination` on PATH; otherwise the plugin's own
+# launcher beside this file, which runs the release build of the plugin's
+# version. So reinstalling the shared binary does not switch a running project
+# to a build that cannot read its state.
+
+event=${1:-}
+[ -n "$event" ] || exit 0
+# A setting under its older TASKPLANE_ name is read for one more release.
+[ -n "${CULMINATION_BIN:-}" ] || CULMINATION_BIN=${TASKPLANE_BIN:-}
+host=${2:-}
+payload=$(cat)
+# The host process running this hook: in Claude Code it keeps a session's runs across /clear.
+CULMINATION_HOST_PID=${CLAUDE_PID:-$PPID}
+export CULMINATION_HOST_PID
+
+# The project folder or one of its parents holds .culmination/local/state.sqlite3,
+# or .taskplane2/state.sqlite3 where an older build left it and no command has
+# moved it yet. Prints the folder holding it.
+state_dir() {
+  dir=$1
+  while [ -n "$dir" ]; do
+    [ -f "$dir/.culmination/local/state.sqlite3" ] && printf '%s\n' "$dir/.culmination/local" && return 0
+    [ -f "$dir/.taskplane2/state.sqlite3" ] && printf '%s\n' "$dir/.taskplane2" && return 0
+    [ "$dir" = "/" ] || [ "$dir" = "." ] && return 1
+    dir=$(dirname "$dir")
+  done
+  return 1
+}
+
+# The payload's cwd decides which project this call is in. Only a payload
+# without one falls back to the host's project folder, then this process's.
+cwd=$(printf '%s' "$payload" | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+if [ -n "$cwd" ]; then
+  candidates=$cwd
+else
+  candidates="${CLAUDE_PROJECT_DIR:-}
+$PWD"
+fi
+state=
+old_ifs=$IFS
+IFS='
+'
+for dir in $candidates; do
+  if [ -n "$dir" ] && state=$(state_dir "$dir"); then
+    break
+  fi
+  state=
+done
+IFS=$old_ifs
+
+# Nothing to govern here: say nothing, run nothing.
+[ -n "$state" ] || exit 0
+
+bin=${CULMINATION_BIN:-}
+if [ -z "$bin" ] && [ -n "$state" ] && [ -f "$state/binary.json" ]; then
+  recorded=$(sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$state/binary.json" | head -n 1)
+  # A build from before the rename does not know the `culmination` command
+  # its rules have to govern, so it is passed over; this plugin's build reads
+  # its state and records itself in its place.
+  case $recorded in */taskplane) recorded= ;; esac
+  [ -n "$recorded" ] && [ -x "$recorded" ] && bin=$recorded
+fi
+if [ -z "$bin" ]; then
+  if command -v culmination >/dev/null 2>&1; then
+    bin=culmination
+  else
+    bin="$(dirname "$0")/culmination"
+  fi
+fi
+
+if command -v "$bin" >/dev/null 2>&1; then
+  out=$(printf '%s' "$payload" | "$bin" hook "$event" ${host:+--host "$host"})
+  code=$?
+  if [ "$code" -eq 0 ] || [ "$code" -eq 2 ]; then
+    [ -n "$out" ] && printf '%s\n' "$out"
+    exit "$code"
+  fi
+  why="the culmination hook failed (exit $code)"
+else
+  why="the culmination command is not installed or not on PATH"
+fi
+
+[ "$event" = "pre-tool" ] || exit 0
+
+# The session this call belongs to, when its id is safe as a file name.
+session=$(printf '%s' "$payload" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9_-][A-Za-z0-9._-]*\)".*/\1/p' | head -n 1)
+registered=
+if [ -n "$session" ]; then
+  [ -f "$state/sessions/$session" ] && registered=1
+else
+  # A payload naming no session: fail closed while any session is registered.
+  for m in "$state"/sessions/*; do
+    [ -f "$m" ] && registered=1 && break
+  done
+fi
+
+if [ -n "$registered" ]; then
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Culmination: %s, and this session runs Culmination, so its tool calls are denied until it works. Run `culmination --version` in this project to see why (its first run fetches the build), set CULMINATION_BIN to a working build, or move .culmination/local aside if this project no longer uses Culmination."}}\n' "$why"
+  exit 0
+fi
+exit 0

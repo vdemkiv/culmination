@@ -1,0 +1,19 @@
+{
+  "name": "culmination",
+  "owner": {
+    "name": "Culmination"
+  },
+  "description": "Culmination for Claude Code. Install it per project.",
+  "plugins": [
+    {
+      "name": "culmination",
+      "source": "./adapters/claude-code",
+      "description": "Culmination phases (Shape, Build, Evaluate, Engineering review) and the harness hooks that govern only Culmination's own runs."
+    },
+    {
+      "name": "culmination-progress",
+      "source": "./adapters/claude-code-mod",
+      "description": "Culmination progress beside the chat: a pane, a status line and a band when a checkpoint waits on you."
+    }
+  ]
+}

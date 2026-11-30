@@ -1,0 +1,5 @@
+#!/bin/sh
+# The command's name before the product became Culmination. Kept for one
+# release, so a plan, a script or a habit that still says `taskplane` runs the
+# same build: this hands every call to the `culmination` launcher beside it.
+exec "$(dirname "$0")/culmination" "$@"

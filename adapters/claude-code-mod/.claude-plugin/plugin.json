@@ -1,0 +1,7 @@
+{
+  "name": "culmination-progress",
+  "version": "0.3.0",
+  "description": "Culmination progress beside the chat: each run's phase, stage, tasks and what waits on you",
+  "types": "./types/index.d.ts",
+  "license": "LicenseRef-Proprietary"
+}

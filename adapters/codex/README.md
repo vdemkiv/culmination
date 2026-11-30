@@ -1,0 +1,46 @@
+# Culmination for Codex
+
+Codex is the second host. It runs the same phases (Shape, Build, Evaluate, Engineering review) on the same harness as Claude Code, and it loads the same plugin folder: [`adapters/claude-code`](../claude-code/README.md). Nothing is copied. That folder carries a second manifest and a second hooks file for Codex, and the skills, the `culmination` launcher and the hook wrapper are shared:
+
+| File | What it is |
+| --- | --- |
+| `.agents/plugins/marketplace.json` (repository root) | The marketplace Codex reads. It offers one plugin, `culmination`, from `./adapters/claude-code`. |
+| `adapters/claude-code/.codex-plugin/plugin.json` | The Codex manifest: the shared `skills/` and `hooks/codex.json`. Its version equals the Claude Code manifest's (a test checks). |
+| `adapters/claude-code/hooks/codex.json` | The Codex hooks. Each event calls `bin/culmination-hook <event> codex`, which runs `culmination hook <event> --host codex`. |
+| `crates/culmination-cli/src/codex.rs` | The only host-specific code: what Codex does differently, below. |
+
+## Install it
+
+Culmination is not in the Codex plugin directory (it does not accept plugins with hooks), so the one-line installer is the route for Codex. From the Git project:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/vdemkiv/culmination/main/install.sh | sh
+```
+
+It sets up every host it finds (`CULMINATION_HOST=codex` picks Codex alone). For Codex it adds the marketplace, installs the plugin, fetches the prebuilt `culmination`, links it into a folder on your PATH (Codex does not add a plugin's `bin/`), and prepares the project's `.culmination/` folder (its own `.gitignore` keeps the local run state in `.culmination/local/` out of Git). By hand: `codex plugin marketplace add vdemkiv/culmination --ref main`, then `codex plugin add culmination@culmination`.
+
+Three things differ from Claude Code:
+
+- **Plugins are per user.** Codex keeps them in `~/.codex/config.toml`, so the plugin is on in all your projects. Its hooks stay silent in every session that starts no Culmination run, and in a project without `.culmination/local/state.sqlite3` the wrapper does not run the binary at all. Each teammate runs the install command once.
+- **Hooks need your trust.** Codex asks you once to review a plugin's hooks before it runs them. Until then Culmination's rules do not apply.
+- **The sandbox protects `.git`.** The harness keeps each run in a Git worktree and Build commits on the run's branch, so `culmination phase start`, `snapshot` and the like fail inside Codex's `workspace-write` sandbox. Approve it when Codex asks to run the command outside the sandbox. To avoid the question, add the project's `.git` folder to `sandbox_workspace_write.writable_roots` in your Codex configuration; the installer never changes sandbox settings for you.
+
+## What Codex does differently
+
+Seen live in Codex CLI 0.171. Its hook payloads carry the same fields as Claude Code's: `session_id` is the main thread, also on a subagent's calls, which add `agent_id` (the subagent's thread). So ownership, isolation and every rule in [the Claude Code adapter](../claude-code/README.md#hooks) apply unchanged.
+
+- **Owner.** Codex sets `CODEX_THREAD_ID` in the commands it runs, the id its hooks send as `session_id`. `phase start` records it as the run's owner. When one host was started from inside the other, both ids are set and Codex's wins; `--session <id>` overrides.
+- **File edits.** Codex changes files with one tool, `apply_patch`, whose input is the patch text. Every file the patch adds, updates, deletes or moves to is judged as a file write; one file outside the allowed paths refuses the whole patch. Result files are written the same way.
+- **Your choices.** A Codex hook cannot ask: it ignores `ask` and runs the call. So `culmination phase decide`, `dispose`, `amend`, `waive`, `allow-run` and `correct-check` are refused the first time, with the exact choice quoted for the agent to show you. The same command, unchanged, goes through once, after your next message in that session. Only the very next message counts, and the hook cannot read whether it said yes: the decision records a reference to that message, as on Claude Code.
+- **Helper commands.** The hook adds `--agent <agent_id>` to a helper's `submit`, `check` and `claim`. Codex honours a rewritten command only together with `allow`, so that one command is also allowed.
+- **Governed tools.** PreToolUse runs for `Bash`, `apply_patch` and every `mcp__` tool. Codex's reading, planning and agent tools never start the hook.
+- **No `/clear` handoff.** Codex's SessionEnd gives no reason, so a new session after `/clear` owns no run and is unrestricted; `culmination phase list` and `show` resume the run from the harness.
+- **Reading files.** Codex reads through the shell. While a review is in progress the shell is held to plain inspection (`cat`, `head`, `tail`, `nl`, `rg`, `git` reads and the like), so `sed` is refused.
+
+- **Cost and usage.** `culmination cost` reads Codex's rollout files under `$CODEX_HOME/sessions` (default `~/.codex/sessions`): the running token totals Codex writes there, priced at OpenAI's list prices. A model missing from `definitions/prices.json` is counted in tokens and has no cost estimate.
+
+There is no progress pane for Codex; the `culmination-progress` mod is Claude Code only.
+
+## Working on it
+
+`codex plugin marketplace add <this checkout>` uses the local folder as the marketplace; run `codex plugin remove culmination@culmination` and `codex plugin add culmination@culmination` after a change, since Codex copies the plugin into its cache. `CULMINATION_BIN` points the hooks at a development build. For a scripted run, `codex exec --dangerously-bypass-hook-trust` runs the hooks without the trust question.

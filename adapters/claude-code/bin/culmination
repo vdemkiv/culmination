@@ -1,0 +1,133 @@
+#!/bin/sh
+# Culmination launcher, shipped with the plugin. Claude Code adds the
+# plugin's bin/ to the Bash tool's PATH, so `culmination` works in any project
+# that enables the plugin, with nothing built or installed by hand.
+#
+# It runs the release build that matches this plugin's version, kept in
+# ~/.culmination/bin/<version>/ (CULMINATION_INSTALL_DIR overrides the parent
+# folder). The first call fetches it with curl from the public releases of
+# vdemkiv/culmination (CULMINATION_REPO names another repository,
+# CULMINATION_DOWNLOAD_URL another place holding <tag>/<asset>), checks its
+# SHA-256, and unpacks it beside its lenses and definitions. No GitHub account
+# is needed. Later calls just run it. Builds of other
+# versions stay where they are, so a project whose runs started on one keeps
+# using it. ~/.culmination/bin/culmination links to the build the installer last
+# installed, for callers outside the Bash tool's PATH.
+#
+# CULMINATION_BIN, when set to another program, is run instead (a development
+# build, for example).
+#
+# The product was TaskPlane 2.0 before. For one release the older names still
+# work: a TASKPLANE_<NAME> variable is read where CULMINATION_<NAME> is not
+# set, `taskplane` beside this file runs this launcher, each build carries a
+# `taskplane` link to itself, and ~/.taskplane2, where the builds were kept,
+# is moved to ~/.culmination once with a link left under its old name, so a
+# build recorded at its old path is still found.
+
+set -u
+
+for old_name in $(env | sed -n 's/^TASKPLANE_\([A-Z_][A-Z_]*\)=.*/\1/p'); do
+  eval "[ -n \"\${CULMINATION_$old_name:-}\" ] || { CULMINATION_$old_name=\$TASKPLANE_$old_name; export CULMINATION_$old_name; }"
+done
+
+say() { printf 'culmination: %s\n' "$*" >&2; }
+
+# Refuse the way the CLI does: one JSON object on stdout, exit 3.
+refuse() {
+  msg=$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')
+  printf '{"ok":false,"refused":{"code":"not_found","message":"%s"}}\n' "$msg"
+  say "$1"
+  exit 3
+}
+
+here=$(cd "$(dirname "$0")" && pwd)
+if [ -n "${CULMINATION_BIN:-}" ] && ! [ "$CULMINATION_BIN" -ef "$0" ] &&
+  ! [ "$CULMINATION_BIN" -ef "$here/taskplane" ]; then
+  exec "$CULMINATION_BIN" "$@"
+fi
+
+manifest="$here/../.claude-plugin/plugin.json"
+version=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$manifest" 2>/dev/null | head -n 1)
+[ -n "$version" ] || refuse "cannot read the plugin version from $manifest; reinstall the culmination plugin"
+
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64 | Darwin-aarch64) target=aarch64-apple-darwin ;;
+  Darwin-x86_64) target=x86_64-apple-darwin ;;
+  Linux-x86_64 | Linux-amd64) target=x86_64-unknown-linux-gnu ;;
+  Linux-aarch64 | Linux-arm64) target=aarch64-unknown-linux-gnu ;;
+  *) refuse "no Culmination build for $(uname -s) $(uname -m); set CULMINATION_BIN to a build of your own" ;;
+esac
+
+if [ -z "${CULMINATION_INSTALL_DIR:-}" ]; then
+  old_home=${HOME:?}/.taskplane2
+  new_home=$HOME/.culmination
+  if [ -d "$old_home" ] && ! [ -L "$old_home" ] && ! [ -e "$new_home" ] && ! [ -L "$new_home" ]; then
+    mv "$old_home" "$new_home" 2>/dev/null && ln -s .culmination "$old_home" 2>/dev/null &&
+      say "moved $old_home to $new_home, and left a link under the old name"
+  fi
+fi
+parent=${CULMINATION_INSTALL_DIR:-${HOME:?}/.culmination/bin}
+dir="$parent/$version"
+exe="$dir/culmination"
+
+fetch() {
+  repo=${CULMINATION_REPO:-vdemkiv/culmination}
+  base=${CULMINATION_DOWNLOAD_URL:-https://github.com/$repo/releases/download}
+  tag="v$version"
+  asset="culmination-$version-$target.tar.gz"
+  command -v curl >/dev/null 2>&1 ||
+    refuse "Culmination $version is not installed yet, and fetching it needs curl: install curl, then try again"
+  mkdir -p "$parent" || refuse "cannot create $parent"
+  tmp=$(mktemp -d "$parent/.fetch-$version.XXXXXX") || refuse "cannot create a folder in $parent"
+  trap 'rm -rf "$tmp"' EXIT INT TERM
+  say "fetching Culmination $version for $target (once)"
+  for file in "$asset" "$asset.sha256"; do
+    if ! curl -fsSL --retry 2 -o "$tmp/$file" "$base/$tag/$file" 2>"$tmp/curl.err"; then
+      why=$(tr '\n' ' ' <"$tmp/curl.err" | cut -c1-300)
+      refuse "cannot fetch $file from $base/$tag ($why). Check the network and that release $tag is published there"
+    fi
+  done
+  expected=$(cut -d' ' -f1 <"$tmp/$asset.sha256")
+  if command -v shasum >/dev/null 2>&1; then
+    actual=$(shasum -a 256 "$tmp/$asset" | cut -d' ' -f1)
+  else
+    actual=$(sha256sum "$tmp/$asset" | cut -d' ' -f1)
+  fi
+  [ -n "$expected" ] && [ "$expected" = "$actual" ] ||
+    refuse "$asset does not match its published SHA-256; nothing was installed"
+  mkdir "$tmp/unpacked" && tar -xzf "$tmp/$asset" -C "$tmp/unpacked" ||
+    refuse "cannot unpack $asset"
+  [ -x "$tmp/unpacked/culmination" ] && [ -f "$tmp/unpacked/lenses/catalog.json" ] ||
+    refuse "$asset holds no culmination build with its lenses"
+  # Another session may have finished first; either copy is the same build.
+  if ! [ -x "$exe" ]; then
+    [ -e "$dir" ] && refuse "$dir exists but holds no culmination build; move it aside and try again"
+    mv "$tmp/unpacked" "$dir" 2>/dev/null || [ -x "$exe" ] || refuse "cannot install into $dir"
+  fi
+  rm -rf "$tmp"
+  trap - EXIT INT TERM
+  say "installed Culmination $version in $dir"
+}
+
+[ -x "$exe" ] || fetch
+# A stable name for a build, for callers outside the Bash tool's PATH (the
+# progress mod, Codex): $parent/culmination links to one. The binary resolves the
+# link to find its lenses. The link is made when there is none (or it points
+# at a build that is gone) and is otherwise left alone, so a project whose
+# plugin is an older version never moves it back. The installer, which sets
+# CULMINATION_SET_LINK=1, is what moves it to a new version. Only a link (or
+# nothing) is ever replaced, and a failure here never stops the command.
+link="$parent/culmination"
+if ! [ "$link" -ef "$exe" ] && { [ -L "$link" ] || ! [ -e "$link" ]; } &&
+  { [ -n "${CULMINATION_SET_LINK:-}" ] || ! [ -x "$link" ]; }; then
+  ln -sfn "$version/culmination" "$link" 2>/dev/null || true
+fi
+# The same link under the command's older name, only where an earlier install
+# left one: whatever still calls it (a `taskplane` on PATH, say) then runs the
+# build the installer installed last, not the last one from before the rename.
+old_link="$parent/taskplane"
+if [ -n "${CULMINATION_SET_LINK:-}" ] && [ -L "$old_link" ] && [ -x "$dir/taskplane" ] &&
+  ! [ "$old_link" -ef "$exe" ]; then
+  ln -sfn "$version/taskplane" "$old_link" 2>/dev/null || true
+fi
+exec "$exe" "$@"

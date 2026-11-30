@@ -1,0 +1,5 @@
+{
+  "name": "culmination",
+  "version": "2.0.0-alpha.6",
+  "description": "Culmination standalone Engineering review: required lenses, one independent reviewer per lens, findings with dispositions, and explicit checkpoint decisions. Separate from TaskPlane 1."
+}
