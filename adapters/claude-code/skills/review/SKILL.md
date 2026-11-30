@@ -71,38 +71,15 @@ Whatever they choose, the signals belong in the report: the reviewer of the secu
 
 ## 4. Apply each lens
 
-Assign every lens first, then fan out: hand each lens to its own helper agent, at most **five** running at a time; start the next lens when one finishes. Each helper gets only its assignment output, the target and these steps 2 to 7, applies its one lens, and submits that lens's report itself. Helpers may read, run plain inspection commands (`git` reads, `ls`, `rg`, `cat` and the like, with no variables, escapes, redirections or heredocs), run `culmination review check`, write their result file and submit. They never start, assign, retarget, amend, publish, dispose or decide; the hooks enforce this. A helper runs `culmination review submit` and `check` as plain commands on their own; the hook adds its agent id, and the first helper to check or submit an attempt owns it. A helper whose attempt is still open is asked to finish it before it stops. For a single lens you may apply it yourself.
+Assign every lens first, then fan out: hand each lens to its own helper agent, at most **five** running at a time; start the next lens when one finishes.
 
-For each lens:
+1. Run `culmination review assign <run> <lens> --reviewer <lens>-helper`, one plain command per lens (the session is read-only, so no `;` and no redirection to a file). Its output is the helper's whole assignment: the `contract`, every `checks` row to report, the lens `prompt` file, a `result_template`, the run's `worktree` (a throwaway checkout of the target) and `helper`.
+2. Start the helper as the agent type `helper.agent` names, `culmination:lens-helper`, and give it that whole output as its prompt. That agent type is Culmination's read-only helper: it carries the helper's steps, its tools and the result path, so do not restate or reword them, and add nothing of your own except what this skill says to pass on (the install signals above, for the lens that must read them).
+3. Where the host has no such agent type (Codex, or a session that does not list it), start a plain helper instead and have it run `culmination helper lens-helper` first, the command in `helper.instructions`, and follow what it prints; then give it the same assignment output. Never write the helper's instructions yourself.
 
-1. You run `culmination review assign <run> <lens> --reviewer <lens>-helper` and pass the whole JSON output to its helper. The output has the `contract`, every `checks` row you must report, the lens `prompt` file, a `result_template` and the run's `worktree`: a throwaway checkout of the target.
-2. Read the `prompt` file fully. It is the lens skill: apply its charter, its numbered checks and its severity rules, and stay inside its boundary.
-3. Review the code in the `worktree` folder (Read, Grep, and `git -C <worktree> diff <base> <sha>` when the user asked about a change; take `<base>` from `contract.base_revision` in the assignment output; when it is null, review the whole tree). Cite paths relative to the checkout as `file:line`.
-4. Fill **every** row of `result_template.checks`, and never delete one.
-   - Reasoned check: `"pass"`, `"fail"` or `"unknown"`, with a `rationale` naming what you inspected.
-   - Machine check: never run lens tools yourself. Run `culmination review check <run> <attempt> <check>`; the harness runs the tool in the worktree, records it and returns `outcome_hint`, `evidence` and `output_tail`. Use the hint unless the output shows otherwise (for example, only false positives), copy `evidence`, and explain in `rationale`. A pass or fail is refused unless the harness recorded a run; when nothing could run, the check is `"unknown"`. When the output has `"held": true`, the tool was not run because the change alters what gets installed: report the row `"unknown"`, copy `evidence`, and tell the main session, which asks the user (see "Changes to what gets installed"); never run the tool yourself instead. If `settings_from_target` lists files, those settings come from the code under review: read them, and report a finding when they hide what the check should catch (for example, an ignore entry for a real secret).
-   - Not applicable: set `"outcome": {"not_applicable": {"condition": "..."}}` and still give a `rationale`. When the check has `applies_when`, the condition names that fact and why it is absent, using the `facts` from step 2.
-5. Add a finding for each problem, submitted as `"open"`. Every failed check needs at least one:
+The helper applies its one lens and submits that lens's report itself. Helpers are read-only and the hooks enforce it: they inspect, run `culmination review check`, write their result file under `.culmination/local/results/` and submit. They never start, assign, retarget, amend, publish, dispose or decide. The hook adds the helper's agent id to its `submit` and `check`, the first helper to check or submit an attempt owns it, and a helper whose attempt is still open is asked to finish it before it stops.
 
-   ```json
-   {"id": "<LENS>-<n>", "lens": "<lens>", "check": "<check id or null>", "target_revision": "<sha>",
-    "severity": "critical|high|medium|low|informational", "title": "...", "consequence": "...",
-    "evidence": ["src/file.rs:42"], "author": "<the reviewer from the contract>", "non_waivable": false, "disposition": "open"}
-   ```
-
-   Set `non_waivable` only for integrity or safety obligations that must not be deferred.
-
-   A row that fails because of a finding is cited by it: set the finding's `check` to that row's id. A failed row blocks with the findings that cite it: when every one of them is an earlier finding (see "What blocks" below), the row does not block either; a failed row no finding cites always blocks.
-
-   If the contract lists `carried` findings (this lens's unresolved findings from an earlier target), recheck each one you can on this target. For one that is fixed, add `{"finding": "<id>", "status": "resolved", "evidence": ["<file:line or check output>"]}` to `previous` and do not report it again; the harness resolves it by your lens, and the user can reopen it. For one that is still there, report it again under the same id. A critical finding confirmed fixed still waits for the user.
-6. Set `summary`: `"pass"` only if no check failed or is unknown and no finding is high or critical; `"fail"` if any check failed or you reported findings; `"incomplete"` if a check is unknown and none failed.
-7. Write the filled result with your file-writing tool to `.culmination/local/results/<attempt>.json`, then submit it:
-
-   ```bash
-   culmination review submit <run> --file .culmination/local/results/<attempt>.json
-   ```
-
-   If it is refused, fix the result honestly and submit again. Never change an outcome just to get past a refusal.
+For a single lens, or a checklist a phase fills itself, you may do the helper's work yourself: run `culmination helper lens-helper` and follow its steps with the assignment output, exactly as a helper would.
 
 When every helper has reported, check `culmination review status <run>`: `missing_reviews` must be empty. Re-run a helper for any lens still missing; never submit a lens report on a helper's behalf.
 
@@ -111,6 +88,7 @@ When every helper has reported, check `culmination review status <run>`: `missin
 Every open finding is the user's to decide; none is closed, deferred or left out for them. What differs is whether it holds the candidate back:
 
 - A finding **about the change** blocks until the user disposes of it, whatever its severity. It is about the change when it cites a file the change touched (the files between `--base` and the target, plus what later retargets changed), or cites no file. In a review without `--base` the whole target is the change.
+- A failed row blocks with the findings that cite it (a finding's `check` is the row it failed): when every one of them is an earlier finding, the row does not block either; a failed row no finding cites always blocks.
 - An **earlier** finding does not block by itself: it cites only files the change left alone, so it was there before. An informational finding does not block either. `culmination phase status <run>` lists both under `earlier`, each with why.
 
 At every checkpoint show the user both groups, the blocking ones first and the earlier ones under their own heading, and ask what to do with each group in one question. Record their one answer in one `dispose` call. Never leave an earlier finding out because it does not block.

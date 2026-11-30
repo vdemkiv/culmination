@@ -2,7 +2,7 @@
 
 Codex loads this same folder through `.codex-plugin/plugin.json` and `hooks/codex.json`; see [Culmination for Codex](../codex/README.md) for what differs there.
 
-A thin adapter. The `review` skill makes the session the Engineering phase agent, the `shape` skill makes it the Shape phase agent (requirements, design and plan, with two checkpoints), the `build` skill makes it the Build phase agent (the accepted plan's tasks, fanned out to helpers), the `evaluate` skill makes it the Evaluate phase agent (each accepted criterion proven on the candidate, read-only), and the `culmination` CLI is the harness that holds state and enforces the rules.
+A thin adapter: five phase skills, two helper agent types and the hooks. The `review` skill makes the session the Engineering phase agent, the `shape` skill makes it the Shape phase agent (requirements, design and plan, with two checkpoints), the `build` skill makes it the Build phase agent (the accepted plan's tasks, fanned out to helpers), the `evaluate` skill makes it the Evaluate phase agent (each accepted criterion proven on the candidate, read-only), the `ship` skill makes it the Ship phase agent (the evaluated candidate's pull request merged on your go-ahead, and the project's deploy workflow started), and the `culmination` CLI is the harness that holds state and enforces the rules.
 
 ## Hooks
 
@@ -37,12 +37,26 @@ The rules:
 - `culmination phase decide`, `dispose`, `amend`, `waive`, `allow-run` and `abandon` in the main session ask the user to confirm, quoting the run, checkpoint and choice, so a choice is recorded only when the user agrees. One `dispose` call records one answer for all the findings it covers (several named, `--all`, or a file mapping each finding to its disposition), all or none, and the prompt quotes the file, so an answer such as "fix them all" is confirmed once. A headless run (`claude -p`) cannot ask, so the call is denied and the reason says nothing was recorded.
 - A review checkout is not a sandbox: a build or test check runs the change's dependencies and their install scripts as you. When the change under review alters what gets installed (dependencies, lockfile entries from outside a registry, install or build scripts), the run shows those signals at the start (`install_risk`) and holds the checks that execute code until you allow them (`culmination phase allow-run <run> --by <you>`), once per run and set of signals. Checks that only read files run as usual, and so does every review of a change that touches none of this. It reads the two commits only; it says where to look and does not judge the packages.
 - Evaluate is read-only like an Engineering review; its checks run only through `culmination phase check` and `regression`.
+- Claude Code's own memory files (`projects/<project>/memory/` under its configuration folder) are not part of any run and stay writable throughout, except to the read-only lens helper.
 - Subagents never start, assign, dispose, retarget, amend, publish, decide, abandon, snapshot, verify, run regression, accept or refuse tasks, or add corrective tasks. Their `culmination phase submit`, `check` and `claim` must be plain commands on their own; the hook adds `--agent <agent_id>`, and the first agent to check or submit an attempt owns it.
 - A session that owns no active run is otherwise unrestricted, so phases can run side by side.
 
 The hooks fail closed only for a registered session. If `culmination` is missing or fails, the wrapper denies that session's tool calls and says how to install it; other sessions, and projects without Culmination state, are never blocked. When the state cannot be read, the registered session's helpers are held to inspection and every other session is left alone. A payload that names no session is denied only while some session of the project is registered. PreToolUse also sets `onFailure: "block"`, so a hook that times out blocks the call.
 
 PreToolUse is matched to the tools Culmination governs, not `*`. A built-in tool Claude Code adds later is not on the list, so it is not held during a run until the list in `hooks/hooks.json` names it. The first run started in a project records the build that started it in `.culmination/local/binary.json` (its path and state format). The wrapper runs that build while it is still executable, so reinstalling the shared `culmination` with another state format does not break a project in progress; a different build that cannot read the state says which build to run. A newer build's first command that writes upgrades older state (after a backup beside it) and records itself as the project's build, since the older one can no longer read it. Reads (`phase list`, `status`, `show`, `ready`) never create, upgrade or write state: they refuse another format unchanged, and `culmination state migrate` upgrades on request. `CULMINATION_BIN` overrides both.
+
+## Helpers
+
+A phase never does a lens or a task in its own context: it assigns it and hands the assignment to a helper. The plugin ships the two helpers as agent types, in [`agents/`](agents), so a phase starts one by name and passes it nothing but the output of `culmination phase assign`:
+
+| Agent type | For | Tools | What holds it |
+| --- | --- | --- | --- |
+| `culmination:lens-helper` | One lens or checklist of a review, of Shape or of Evaluate (its criteria rows included). Read-only. | Read, Grep, Glob, Bash, Write, WebFetch, WebSearch | Read-only by its type in every phase, also beside a Build: Bash is plain inspection plus `culmination phase check` and `submit`, and the only file it writes is its result, `.culmination/local/results/<attempt>.json`. |
+| `culmination:task-helper` | One task of a Build run. | Read, Grep, Glob, Bash, Edit, Write, NotebookEdit, WebFetch, WebSearch | A normal shell; edits only under its task's paths in the run's worktree, after `culmination phase claim`. |
+
+Each definition is the helper's whole contract: what its assignment holds, what it may do, its steps, where the result goes and how to submit it. The phase skills no longer carry those steps and are told not to reword them. Every assignment names its helper (`helper.agent`) and the command that prints the same instructions (`helper.instructions`, `culmination helper lens-helper` or `task-helper`): the definitions are built into the binary, so a host without plugin agent types, Codex today, starts a plain helper that runs that command first. `culmination helper` lists them.
+
+The rules themselves stay in the hooks, not in the agent's tool list: a helper of any other type (a plain subagent told to follow the printed instructions) is held by the session's run exactly as before. Neither helper can start another agent.
 
 ## Cost and usage
 
@@ -79,7 +93,7 @@ It needs Claude Code, git and curl; everything it fetches is public, so no GitHu
 
 ## Try it
 
-In the project, ask for a review ("Run a Culmination review of HEAD") or to shape a feature ("Shape a login rate limit with Culmination"), then build it ("Build the login feature with Culmination") and, in a fresh session, evaluate it ("Evaluate the login build with Culmination"). Shape asks you questions as it drafts and stops at each checkpoint for your decision.
+In the project, ask for a review ("Run a Culmination review of HEAD") or to shape a feature ("Shape a login rate limit with Culmination"), then build it ("Build the login feature with Culmination") and, in a fresh session, evaluate it ("Evaluate the login build with Culmination"), and once you accepted that candidate, ship it ("Ship the login feature with Culmination"). Shape asks you questions as it drafts and stops at each checkpoint for your decision.
 
 Culmination stays silent for TaskPlane 1.x, but 1.x's own PreToolUse hook still matches `culmination …` commands and refuses them ("Workflow store is not initialized"), which is why setup disables 1.x for the project. A `.claude/settings.local.json` that enables 1.x again overrides that, and setup warns about it.
 

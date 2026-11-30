@@ -41,7 +41,7 @@ When the user wants a commit evaluated without an accepted Build, start it stand
 
 ## 2. Ready
 
-Apply the `evaluate-dor` checklist as in the review skill, step 4: `culmination phase assign <run> evaluate-dor --reviewer evaluate`, read its `prompt`, fill every row with evidence, write the result to `.culmination/local/results/<attempt>.json` and `culmination phase submit <run> --file .culmination/local/results/<attempt>.json`. Record any environment you do not have; its rows will be unknown. A row that fails because of a finding is cited by it (the finding's `check` is that row), and carried findings confirmed fixed go in `previous`, as in the review skill, step 4.5.
+Apply the `evaluate-dor` checklist yourself, following the helper's steps (`culmination helper lens-helper` prints them): `culmination phase assign <run> evaluate-dor --reviewer evaluate`, read its `prompt`, fill every row with evidence, write the result to `.culmination/local/results/<attempt>.json` and `culmination phase submit <run> --file .culmination/local/results/<attempt>.json`. Record any environment you do not have; its rows will be unknown. A row that fails because of a finding is cited by it (the finding's `check` is that row), and carried findings confirmed fixed go in `previous`.
 
 ## 3. Criteria
 
@@ -51,7 +51,7 @@ Split the criterion rows into groups by area and hand each group to its own help
 culmination phase assign <run> evaluate-criteria --reviewer <group>-helper --rows C-1,C-3
 ```
 
-Each helper gets only its assignment output and the `prompt` file (`checklists/evaluate-criteria.md`), and:
+Start each helper as the agent type the assignment's `helper.agent` names, `culmination:lens-helper`, with the whole assignment output as its prompt and nothing added; where the host has no such agent type, start a plain helper and have it run `culmination helper lens-helper` first and follow what it prints. The rows' rules are in the assignment's `prompt` file (`checklists/evaluate-criteria.md`). Each helper:
 
 - proves each row on the candidate in the `worktree`: a machine row (it lists `tools`) through `culmination phase check <run> <attempt> evaluate-criteria/<id>`, using its `outcome_hint` and `evidence`; a reasoned row with the file, output or observation it inspected;
 - gives every row an evidence `kind`: `inspection`, `execution`, `simulation` or `live-host`. A row with `live_host: true` that has no live host is **unknown**, never a pass from a simulation, and never a product failure;
