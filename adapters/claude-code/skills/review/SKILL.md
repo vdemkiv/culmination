@@ -92,7 +92,7 @@ For each lens:
 
    Set `non_waivable` only for integrity or safety obligations that must not be deferred.
 
-   A row that fails because of a finding is cited by it: set the finding's `check` to that row's id. With a `--block` threshold, a failed row whose citing findings are all below it does not block, and shows as below threshold at the checkpoint; a failed row no finding cites always blocks.
+   A row that fails because of a finding is cited by it: set the finding's `check` to that row's id. A failed row blocks with the findings that cite it: when every one of them is an earlier finding (see "What blocks" below), the row does not block either; a failed row no finding cites always blocks.
 
    If the contract lists `carried` findings (this lens's unresolved findings from an earlier target), recheck each one you can on this target. For one that is fixed, add `{"finding": "<id>", "status": "resolved", "evidence": ["<file:line or check output>"]}` to `previous` and do not report it again; the harness resolves it by your lens, and the user can reopen it. For one that is still there, report it again under the same id. A critical finding confirmed fixed still waits for the user.
 6. Set `summary`: `"pass"` only if no check failed or is unknown and no finding is high or critical; `"fail"` if any check failed or you reported findings; `"incomplete"` if a check is unknown and none failed.
@@ -106,16 +106,25 @@ For each lens:
 
 When every helper has reported, check `culmination review status <run>`: `missing_reviews` must be empty. Re-run a helper for any lens still missing; never submit a lens report on a helper's behalf.
 
+## What blocks, and what the user decides
+
+Every open finding is the user's to decide; none is closed, deferred or left out for them. What differs is whether it holds the candidate back:
+
+- A finding **about the change** blocks until the user disposes of it, whatever its severity. It is about the change when it cites a file the change touched (the files between `--base` and the target, plus what later retargets changed), or cites no file. In a review without `--base` the whole target is the change.
+- An **earlier** finding does not block by itself: it cites only files the change left alone, so it was there before. An informational finding does not block either. `culmination phase status <run>` lists both under `earlier`, each with why.
+
+At every checkpoint show the user both groups, the blocking ones first and the earlier ones under their own heading, and ask what to do with each group in one question. Record their one answer in one `dispose` call. Never leave an earlier finding out because it does not block.
+
 ## Converging: threshold, one fix round, verification
 
-**Stop rule before the first checkpoint.** Make at most one internal fix round per stage before you publish, and re-check it with `--verify` (it works before any checkpoint, once reviews have findings). Then publish as soon as nothing at or above the threshold blocks; everything below it goes to the checkpoint, then to the auto-fix round or deferral. Do not keep revising to clear low or medium findings before the user has seen the checkpoint. The harness refuses a second full re-review of open findings before a checkpoint; `--full` overrides that only when the user asks for it, and asks them to confirm.
+**Stop rule before the first checkpoint.** Make at most one internal fix round per stage before you publish, and re-check it with `--verify` (it works before any checkpoint, once reviews have findings). Then publish: a checkpoint can be published with open findings, and they are the user's to decide there. Do not keep revising to clear findings before the user has seen the checkpoint. The harness refuses a second full re-review of open findings before a checkpoint; `--full` overrides that only when the user asks for it, and asks them to confirm.
 
-At start, state the severity at which findings block this run with `--block <severity>` (critical, high, medium, low or informational). Ask the user once if they have not said; without it the default policy applies and there is no automatic fix round. After a review is published:
+At start, state the severity below which the run may fix findings by itself, once, with `--block <severity>` (critical, high, medium, low or informational). Ask the user once if they have not said; without it there is no automatic fix round. The threshold no longer decides what blocks (see "What blocks" above). After a review is published:
 
-1. `culmination phase autofix <run>` starts the run's one automatic fix round: open findings below the threshold become fix-required, owned by the requester. It does not ask, and it runs once per run.
+1. `culmination phase autofix <run>` starts the run's one automatic fix round: open findings below the threshold that are about the change become fix-required, owned by the requester. Earlier findings are not touched: they wait for the user. It does not ask, and it runs once per run.
 2. Fix them within the run's paths.
 3. Re-review with `--verify` (`culmination phase retarget <run> <sha> --verify`, or `culmination phase snapshot <run> --verify` for a writing phase); a plain retarget is refused while the round is open. Each lens with findings gets a contract naming them; report one row per previous finding (`resolved`, `still-open` or `regressed`, with evidence), report still-open and regressed ones again under their ids, and add new findings only at high or critical. Lower ones go in the notes; a full re-review is the default otherwise.
-4. Below-threshold findings still open after that review are deferred as debt automatically. Findings at or above the threshold keep blocking. Present the checkpoint with `auto_fixed`, `auto_deferred` and the threshold from `culmination phase status <run>`.
+4. Nothing is deferred automatically. A finding the round did not settle is open again and blocks like any finding about the change; `left_open` in `culmination phase status <run>` lists them. Present the checkpoint with `auto_fixed`, `left_open`, `earlier` and the blockers, and ask the user what to do with what is left: fix it, defer it as debt they own, or reject it.
 
 ## 5. Publish and report
 

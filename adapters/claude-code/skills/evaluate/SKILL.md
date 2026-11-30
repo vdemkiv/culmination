@@ -65,7 +65,7 @@ Helpers may only inspect, check and submit; the hooks enforce this.
 
 Where a criterion is a quality the design assigns to a lens (security, accessibility, performance), cite Build's Engineering review of the same commit (`culmination phase list`, the run with `for` set to the Build run). If that lens was not in it, start Engineering with only the missing lenses, `--for <run>`; the harness refuses a lens that review already applied.
 
-State the threshold at start (`--block`), asking the user once if they have not said. An Engineering run you start for missing lenses converges like any review: one `culmination phase autofix` round, then `--verify`, as in the review skill. Evaluate itself never fixes; a criterion that is not met goes back by its correction route.
+State the threshold at start (`--block`), asking the user once if they have not said. An Engineering run you start for missing lenses converges like any review: one `culmination phase autofix` round, then `--verify`, as in the review skill; what that leaves stays open for the user, and nothing is deferred for them. Evaluate itself never fixes; a criterion that is not met goes back by its correction route.
 
 ## 5. Regression
 
@@ -77,7 +77,7 @@ It runs the plan's checks on the candidate in the checkout and records them (E-D
 
 ## 6. Contradictions and corrections
 
-`culmination phase status <run>` lists `contradictions`: passing rows that an open Engineering finding contradicts, by the criterion id or a file both cite. Each blocks the candidate until the user disposes of the finding. Also compare the rows with Build's recorded check runs (`culmination phase show <build run>`) and the findings yourself, and list each contradiction you find, for example a criterion marked pass while an open finding says otherwise; it stays a blocker until the user decides. Every fail or unknown already carries its proposed route; Evaluate proposes and starts neither Build nor Shape.
+`culmination phase status <run>` lists `contradictions`: passing rows that an open Engineering finding contradicts, by the criterion id or a file both cite. A finding about the change itself (it names the criterion or a file the candidate changed) has `blocks: true`, whatever its severity. A finding that cites only files the change left alone was there before the change: it has `blocks: false` and does not hold the candidate back. Show the user both kinds at the checkpoint, the blocking ones first and the earlier ones under their own heading, and ask what to do with each; never leave one out because it does not block. Also compare the rows with Build's recorded check runs (`culmination phase show <build run>`) and the findings yourself, and list each contradiction you find, for example a criterion marked pass while an open finding says otherwise; it stays a blocker until the user decides. Every fail or unknown already carries its proposed route; Evaluate proposes and starts neither Build nor Shape.
 
 ## 7. Done and the checkpoint
 
