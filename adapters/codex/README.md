@@ -23,7 +23,8 @@ Three things differ from Claude Code:
 
 - **Plugins are per user.** Codex keeps them in `~/.codex/config.toml`, so the plugin is on in all your projects. Its hooks stay silent in every session that starts no Culmination run, and in a project without `.culmination/local/state.sqlite3` the wrapper does not run the binary at all. Each teammate runs the install command once.
 - **Hooks need your trust.** Codex asks you once to review a plugin's hooks before it runs them. Until then Culmination's rules do not apply.
-- **The sandbox protects `.git`.** The harness keeps each run in a Git worktree and Build commits on the run's branch, so `culmination phase start`, `snapshot` and the like fail inside Codex's `workspace-write` sandbox. Approve it when Codex asks to run the command outside the sandbox. To avoid the question, add the project's `.git` folder to `sandbox_workspace_write.writable_roots` in your Codex configuration; the installer never changes sandbox settings for you.
+- **The sandbox protects `.git`, and no phase writes there.** Culmination keeps what the runs commit in its own repository, `.culmination/local/repo.git`, which borrows the project's objects: Shape's snapshots, a Build run's branch `culmination/<run>` and its worktree, and the clone each review reads. So Shape, Build, Evaluate and a review all run start to finish inside Codex's `workspace-write` sandbox, with nothing to approve. A Build run's branch is copied into your repository whenever a Culmination command can write `.git`; inside the sandbox it cannot, so the Build checkpoint says the branch is not in your repository yet and gives the one command that fetches it (`git fetch .culmination/local/repo.git +refs/heads/culmination/<run>:refs/heads/culmination/<run>`). Ship reaches GitHub and still needs the network.
+- **Scanners have no network in the sandbox.** semgrep reads its rules from `~/.culmination/cache`, which the installer and `culmination tools --install` fill and a check refreshes weekly when it can.
 
 ## What Codex does differently
 
@@ -36,9 +37,9 @@ Seen live in Codex CLI 0.171. Its hook payloads carry the same fields as Claude 
 - **Helpers.** Codex does not load the plugin's agent types (`agents/` is Claude Code's format), so a phase starts a plain Codex subagent and has it run `culmination helper lens-helper` or `culmination helper task-helper` first: the same instructions, printed by the binary. Every assignment names that command in `helper.instructions`. The hooks hold such a helper by the session's run, as before; the lens helper's read-only-by-type rule needs the agent type and so applies on Claude Code only. Not yet seen live in Codex.
 - **Governed tools.** PreToolUse runs for `Bash`, `apply_patch` and every `mcp__` tool. Codex's reading, planning and agent tools never start the hook.
 - **No `/clear` handoff.** Codex's SessionEnd gives no reason, so a new session after `/clear` owns no run and is unrestricted; `culmination phase list` and `show` resume the run from the harness.
-- **Reading files.** Codex reads through the shell. While a review is in progress the shell is held to plain inspection (`cat`, `head`, `tail`, `nl`, `rg`, `git` reads and the like), so `sed` is refused.
+- **Reading files.** Codex reads through the shell. While a review is in progress the shell is held to plain inspection (`cat`, `head`, `tail`, `nl`, `rg`, `git` reads and the like). Of `sed`, only printing a line range is allowed (`sed -n '10,40p' file`), since Codex reads files that way; every other `sed` is refused.
 
-- **Cost and usage.** `culmination cost` reads Codex's rollout files under `$CODEX_HOME/sessions` (default `~/.codex/sessions`): the running token totals Codex writes there, priced at OpenAI's list prices. A model missing from `definitions/prices.json` is counted in tokens and has no cost estimate.
+- **Cost and usage.** `culmination cost` reads Codex's rollout files under `$CODEX_HOME/sessions` (default `~/.codex/sessions`): the running token totals Codex writes there, with the cached share and the reasoning tokens Codex reports, priced at OpenAI's list prices. A model missing from `definitions/prices.json` is counted in tokens and has no cost estimate.
 
 There is no progress pane for Codex; the `culmination-progress` mod is Claude Code only.
 

@@ -349,8 +349,8 @@ if [ -n "$use_claude" ]; then
 fi
 if [ -n "$use_codex" ]; then
   say "Codex: it asks you once to review and trust the plugin's hooks; Culmination's rules apply"
-  say "only after that. Culmination keeps each run in a Git worktree, and Codex's sandbox protects"
-  say ".git, so approve it when Codex asks to run a culmination command outside the sandbox."
+  say "only after that. Every phase runs inside Codex's sandbox: Culmination commits in its own"
+  say "repository under .culmination/local, and a Build branch is copied into yours when .git can be written."
   [ -z "$codex_notes" ] || say "$codex_notes"
 fi
 say ""
