@@ -39,6 +39,8 @@ The harness reads the plan at that checkpoint's commit and refuses one with prob
 
 ### Correcting an evaluated candidate
 
+Build starts from the accepted plan together with the branch the plan grew from, as that branch is now: when it moved after Shape was accepted (another feature was delivered, the project's deployment landed), the harness joins the two in its own repository and starts the worktree there, so the Build has those files and they are not part of its change. `build.started_from` in the start's output and in `phase status` says which branch and commit; tell the user in one sentence. Nothing is done by hand for it. If the branch and the plan changed the same files the start is refused: tell the user; the plan has to be shaped again from the branch as it is.
+
 When the user accepted an Evaluate report (accept-report) and asks to fix what it routed to Build, start Build from that Evaluate checkpoint at the evaluated candidate:
 
 ```bash

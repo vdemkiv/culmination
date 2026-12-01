@@ -2,7 +2,7 @@
 
 Codex loads this same folder through `.codex-plugin/plugin.json` and `hooks/codex.json`; see [Culmination for Codex](../codex/README.md) for what differs there.
 
-A thin adapter: five phase skills, two helper agent types and the hooks. The `review` skill makes the session the Engineering phase agent, the `shape` skill makes it the Shape phase agent (requirements, design and plan, with two checkpoints), the `build` skill makes it the Build phase agent (the accepted plan's tasks, fanned out to helpers), the `evaluate` skill makes it the Evaluate phase agent (each accepted criterion proven on the candidate, read-only), the `ship` skill makes it the Ship phase agent (the evaluated candidate's pull request merged on your go-ahead, and the project's deploy workflow started), and the `culmination` CLI is the harness that holds state and enforces the rules.
+A thin adapter: five phase skills, two helper agent types and the hooks. The `review` skill makes the session the Engineering phase agent, the `shape` skill makes it the Shape phase agent (requirements, design and plan, with two checkpoints), the `build` skill makes it the Build phase agent (the accepted plan's tasks, fanned out to helpers), the `evaluate` skill makes it the Evaluate phase agent (each accepted criterion proven on the candidate, read-only), the `ship` skill makes it the Ship phase agent (the evaluated candidate deployed on your go-ahead: the project's Terraform planned, shown, applied through its GitHub Actions workflow, and the product published), and the `culmination` CLI is the harness that holds state and enforces the rules.
 
 ## Hooks
 
