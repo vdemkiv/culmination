@@ -83,6 +83,8 @@ It runs the plan's checks on the candidate in the checkout and records them (E-D
 
 Apply the `evaluate-dod` checklist as in step 2. Then `culmination phase publish <run>` and show the checkpoint: each criterion with its outcome, evidence kind and correction, the regression runs, the contradictions and any unmet rows.
 
+Show the evidence score with it (`evidence` in the checkpoint and in `culmination phase status <run>`): one number from 0 to 100 for this commit, with what each part earned and why (criteria by the kind of their proof, the Engineering review's rows and its findings about the change, the regression checks) and what would raise it (`raise`). Report it as the harness gives it and never work one out yourself. It says how strongly the candidate was proven, not how good the code is; it blocks nothing and decides nothing, and blockers are what they were. A candidate accepted on reading alone scores low even when every row passes: say so plainly, so the user can decide whether to merge on that proof.
+
 **The checkpoint is the user's:** **accept-candidate** (delivery accepted; refused while any criterion is fail or unknown or a blocker is open), **accept-report** (the report is accurate; the candidate goes back by the proposed routes), **request-changes** (re-evaluate with their notes), **reject** or **cancel**. Record only their choice, in their words:
 
 ```bash

@@ -111,6 +111,7 @@ Apply the `ship-dor` checklist yourself, following the helper's steps (`culminat
 - the review's findings, blocking ones first, and the findings deferred earlier that ship with it;
 - the commit, and that it is the one Evaluate accepted; the pull request, the deploy branch and the merge method;
 - each check and its state;
+- the evidence score (`evidence` in the checkpoint and in `culmination phase status <run>`): the number, what each part earned and why, and what would raise it. Say it as the harness gives it. It tells how strongly the candidate was proven on this commit; it is not a grade, it blocks nothing and a high score is not a go-ahead;
 - anything blocking.
 
 **Deploying is the user's decision.** Accepting this checkpoint is their go-ahead to merge, apply exactly the plan shown and publish the product; nothing else is, not Evaluate's acceptance, not green checks and not a clean plan. Record only their choice, in their words:
