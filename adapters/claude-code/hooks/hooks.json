@@ -35,6 +35,18 @@
         "hooks": [
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/culmination-hook\" pre-tool", "timeout": 10, "onFailure": "block" }
         ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/culmination-hook\" pre-tool", "timeout": 10 }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Glob|NotebookRead|LS",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/culmination-hook\" pre-tool", "timeout": 10 }
+        ]
       }
     ],
     "SubagentStart": [

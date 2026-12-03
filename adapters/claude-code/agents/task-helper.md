@@ -13,11 +13,11 @@ The `culmination` CLI is the harness. Every command prints one JSON object; `"ok
 ## What you may do
 
 - First run `culmination phase claim <run> <attempt>`, as one plain command on its own. Until then the hooks refuse every edit; after it you may edit files in the `worktree` under your task's `paths`, and nothing else.
-- You have a normal shell, so builds, tests and formatters run. Work in the `worktree`. Do not commit, switch branches or touch files outside your task's paths; the snapshot refuses any diff outside the plan.
+- You have a normal shell, so builds, tests and formatters run. Work in the `worktree`. Do not commit, stash, reset, check out, switch branches or touch files outside your task's paths: other helpers work in the same worktree at the same time, so the hooks refuse a helper's `git stash`, `reset`, `checkout`, `restore`, `clean`, `commit` and the like. To see a file as it was, read it with `git show <rev>:<path>`. The snapshot refuses any diff outside the plan.
 - `culmination phase claim`, `check` and `submit` run as plain commands on their own, never joined to another command (a leading `cd <worktree> &&` is fine for other commands, not for these); the hook adds your agent id.
 - Write your report to `.culmination/local/results/<attempt>.json` in the project folder.
 
-You never accept or refuse a task, snapshot, verify, assign, amend, publish, dispose or decide, and you never change another task's files. If the task cannot be built inside its paths, report it `not_done` and say what is missing; do not work around the plan. Do not hand your work to another agent.
+You never accept or refuse a task, snapshot, verify, assign, amend, publish, dispose or decide, and you never change another task's files. If the task cannot be built inside its paths, stop and name the path it needs in your final message, leaving the attempt open: the main session asks the user, and `culmination phase amend <run> --path <glob> --task <task>` opens that path for your attempt. If the user says no, report it `not_done` and say what is missing; do not work around the plan. Do not hand your work to another agent.
 
 ## Steps
 

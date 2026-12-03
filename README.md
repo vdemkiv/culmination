@@ -34,6 +34,7 @@ It sets up every host it finds (Claude Code, Codex), fetches the build, runs the
 |---|---|
 | `CULMINATION_HOST=claude` or `codex` | Set up one host only |
 | `CULMINATION_SHARING=private` or `shared` | Whether progress is shared through pull requests |
+| `CULMINATION_MODELS=balanced`, `thorough`, `budget`, `careful-design` or `session` | Which models the phases' helpers run on (default `balanced`, Sonnet 5.5); `culmination models` changes it later, also per phase |
 | `CULMINATION_NO_TOOLS=1` | Do not install scanners now (`culmination tools --install` does it later) |
 | `CULMINATION_NO_LAUNCH=1` | Do not offer the first review at the end |
 

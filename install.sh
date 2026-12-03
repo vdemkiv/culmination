@@ -36,9 +36,12 @@
 #
 # Running it again is safe. CULMINATION_REPO and CULMINATION_REF pick another
 # public repository or branch; CULMINATION_NO_TOOLS=1 skips step 5 and
-# CULMINATION_NO_LAUNCH=1 skips step 6. CULMINATION_SHARING=private or shared
-# answers the one question step 3 asks (whether progress is shared through
-# pull requests), which is otherwise asked only in a terminal.
+# CULMINATION_NO_LAUNCH=1 skips step 6. Step 3 asks two questions, only in a
+# terminal and only of a project that has not answered yet: whether progress
+# is shared through pull requests (CULMINATION_SHARING=private or shared
+# answers it), and which models to use (CULMINATION_MODELS=balanced, thorough,
+# budget, careful-design or session answers it; balanced, Sonnet 5.5, is the
+# default). `culmination models` changes the models later, also per phase.
 #
 # The product was TaskPlane 2.0 before, and running this in a project set up
 # under that name switches it over: the taskplane2 plugins and marketplace are
@@ -188,17 +191,19 @@ list() {
 # has a remote to share through, and with a terminal to answer on.
 # CULMINATION_SHARING=private or shared answers it. Without an answer a new
 # project is private, and a project that chose keeps its choice.
+# The terminal a question is asked on: the real device behind stderr or
+# stdout, or nothing when there is none.
+ask=$(tty <&2 2>/dev/null) || ask=$(tty <&1 2>/dev/null) || ask=
+case $ask in
+  /dev/tty) ask= ;;
+  /dev/*) [ -r "$ask" ] || ask= ;;
+  *) ask= ;;
+esac
 sharing_flag=
 case ${CULMINATION_SHARING:-} in
   private | shared) sharing_flag="--sharing $CULMINATION_SHARING" ;;
   "")
     if [ ! -f .culmination/config.json ] && git remote get-url origin >/dev/null 2>&1; then
-      ask=$(tty <&2 2>/dev/null) || ask=$(tty <&1 2>/dev/null) || ask=
-      case $ask in
-        /dev/tty) ask= ;;
-        /dev/*) [ -r "$ask" ] || ask= ;;
-        *) ask= ;;
-      esac
       if [ -n "$ask" ]; then
         say "Private: progress stays on this machine. Shared: each feature gets a branch and a draft"
         say "pull request that Culmination keeps up to date for your team (needs gh, signed in)."
@@ -214,9 +219,37 @@ case ${CULMINATION_SHARING:-} in
     ;;
   *) die "CULMINATION_SHARING is ${CULMINATION_SHARING}; use private or shared" ;;
 esac
+# Which models, asked once: only for a project that has not chosen yet, with
+# a terminal to answer on. CULMINATION_MODELS answers it. Without an answer a
+# new project gets balanced, and a project that chose keeps its choice.
+# Figures: one full run (Shape, Build, Evaluate) of a mid-size feature,
+# measured on 2 December 2026, at list prices.
+models_flag=
+case ${CULMINATION_MODELS:-} in
+  balanced | thorough | budget | careful-design | session) models_flag="--models $CULMINATION_MODELS" ;;
+  "")
+    if [ -n "$ask" ] && ! grep -q '"models"' .culmination/config.json 2>/dev/null; then
+      say "Which models should Culmination use? (one full run of a mid-size feature, measured 2 Dec 2026)"
+      say "  1. Balanced   Sonnet 5.5   about \$12 to \$16   [default]"
+      say "  2. Thorough   Opus 5.5     about \$53 to \$58"
+      say "  3. Budget     Haiku 5.5    about \$7, slower, needs more of your help"
+      say "  4. Keep whatever my session uses"
+      printf 'Choice [1]: '
+      answer=
+      read -r answer <"$ask" || answer=
+      case $answer in
+        2) models_flag="--models thorough" ;;
+        3) models_flag="--models budget" ;;
+        4) models_flag="--models session" ;;
+        *) models_flag="--models balanced" ;;
+      esac
+    fi
+    ;;
+  *) die "CULMINATION_MODELS is ${CULMINATION_MODELS}; use balanced, thorough, budget, careful-design or session" ;;
+esac
 if [ -n "$use_claude" ]; then
   # shellcheck disable=SC2086
-  out=$(CULMINATION_NO_TOOLS=1 CULMINATION_REPO=$REPO "$tmp/bin/culmination" setup --repo "$REPO" --ref "$REF" $setup_flags $sharing_flag) ||
+  out=$(CULMINATION_NO_TOOLS=1 CULMINATION_REPO=$REPO "$tmp/bin/culmination" setup --repo "$REPO" --ref "$REF" $setup_flags $sharing_flag $models_flag) ||
     die "culmination setup refused: $out"
   list changed "  "
   list warnings "  warning: "
@@ -250,7 +283,7 @@ if [ -n "$use_codex" ]; then
     die "cannot install the culmination plugin in Codex; run codex plugin add culmination@culmination to see why"
   say "  installed the culmination plugin in Codex"
   # shellcheck disable=SC2086
-  out=$(CULMINATION_NO_TOOLS=1 CULMINATION_REPO=$REPO "$tmp/bin/culmination" setup --host codex $sharing_flag) ||
+  out=$(CULMINATION_NO_TOOLS=1 CULMINATION_REPO=$REPO "$tmp/bin/culmination" setup --host codex $sharing_flag $models_flag) ||
     die "culmination setup refused: $out"
   list changed "  "
   # Codex does not put a plugin's bin/ on PATH, so link the build there. The

@@ -38,7 +38,7 @@ Seen live in Codex CLI 0.171. Its hook payloads carry the same fields as Claude 
 - **Governed tools.** PreToolUse runs for `Bash`, `apply_patch` and every `mcp__` tool. Codex's reading, planning and agent tools never start the hook.
 - **No `/clear` handoff.** Codex's SessionEnd gives no reason, so a new session after `/clear` owns no run and is unrestricted; `culmination phase list` and `show` resume the run from the harness.
 - **Reading files.** Codex reads through the shell. While a review is in progress the shell is held to plain inspection (`cat`, `head`, `tail`, `nl`, `rg`, `git` reads and the like). Of `sed`, only printing a line range is allowed (`sed -n '10,40p' file`), since Codex reads files that way; every other `sed` is refused.
-
+- **Models.** The same choice applies (`culmination models`): an assignment's `helper.model` names the Codex model of its phase (`gpt-6.2-astra` for thorough, `gpt-6.2-sol` for balanced and budget; only Astra has a measured run). Codex's hooks do not see a helper start, so the lead passes the model on where Codex lets a subagent run on another model; whether it does is not yet seen live. `phase start` says in one line when the session runs another model than the phase's.
 - **Cost and usage.** `culmination cost` reads Codex's rollout files under `$CODEX_HOME/sessions` (default `~/.codex/sessions`): the running token totals Codex writes there, with the cached share and the reasoning tokens Codex reports, priced at OpenAI's list prices. A model missing from `definitions/prices.json` is counted in tokens and has no cost estimate.
 
 There is no progress pane for Codex; the `culmination-progress` mod is Claude Code only.

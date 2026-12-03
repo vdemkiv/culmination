@@ -41,7 +41,7 @@ The harness reads the plan at that checkpoint's commit and refuses one with prob
 
 Build starts from the accepted plan together with the branch the plan grew from, as that branch is now: when it moved after Shape was accepted (another feature was delivered, the project's deployment landed), the harness joins the two in its own repository and starts the worktree there, so the Build has those files and they are not part of its change. `build.started_from` in the start's output and in `phase status` says which branch and commit; tell the user in one sentence. Nothing is done by hand for it. If the branch and the plan changed the same files the start is refused: tell the user; the plan has to be shaped again from the branch as it is.
 
-When the user accepted an Evaluate report (accept-report) and asks to fix what it routed to Build, start Build from that Evaluate checkpoint at the evaluated candidate:
+When the user accepted an Evaluate report (accept-report) that left criteria unproven, the feature is not done: the decision's output gives `next.correct` with the exact command, and you start that correction Build right away, without waiting to be asked (the user's request to build the feature covers it). The form is:
 
 ```bash
 culmination phase start --phase build --input <evaluate run>:<checkpoint> --block <severity> --request "<the user's request, in their words>" --by <user>
@@ -51,22 +51,25 @@ The harness refuses unless that checkpoint is the Evaluate run's accepted last o
 
 ## 2. Ready
 
-Apply the `build-dor` checklist yourself, following the helper's steps (`culmination helper lens-helper` prints them): `culmination phase assign <run> build-dor --reviewer build`, read its `prompt`, fill every row with evidence, and `culmination phase submit <run> --file .culmination/local/results/<attempt>.json`. Row 7 uses `build.dependencies` from `culmination phase status <run>`. Unmet rows block only the tasks that depend on them; tell the user about them. A row that fails because of a finding is cited by it (the finding's `check` is that row), and carried findings confirmed fixed go in `previous`.
+Apply the `build-dor` checklist yourself, following the helper's steps (`culmination helper lens-helper` prints them): `culmination phase assign <run> build-dor --reviewer build`, read its `prompt`, fill every row with evidence, write the result with your file tool (Write, or `apply_patch` on Codex; the shell may not write it while a run is in progress), and `culmination phase submit <run> --file .culmination/local/results/<attempt>.json`. Row 7 uses `build.dependencies` from `culmination phase status <run>`. Unmet rows block only the tasks that depend on them; tell the user about them. A row that fails because of a finding is cited by it (the finding's `check` is that row), and carried findings confirmed fixed go in `previous`.
 
 ## 3. Tasks
 
 1. `culmination phase ready <run>` lists the tasks that can run now, all together: their dependencies are accepted and their paths cannot overlap.
-2. For each ready task, `culmination phase assign <run> <task> --reviewer <task>-helper`, at most **five** at a time; start the next ready task when one is accepted. Its output is the helper's whole assignment: the `contract`, the `brief`, the `worktree`, a `report_template` and `helper`. The `brief` is the task as Shape planned it: its `notes` from the plan, each criterion's full `statement` with the other tasks that share it (`shared_with`), what each task it depends on changed (`upstream`), and where the accepted requirements, design and plan sit in the worktree (`shape`).
-3. Start each task's helper as the agent type `helper.agent` names, `culmination:task-helper`, and give it that whole output as its prompt. That agent type is Culmination's Build helper: it carries the helper's steps (claim the attempt, read the brief, tests first, run every check through `culmination phase check`, report and submit), its tools and the result path, so do not restate them. Add nothing of your own to the assignment; if the brief is not enough to build from, that is a gap in the plan to tell the user about. Where the host has no such agent type (Codex, or a session that does not list it), start a plain helper instead and have it run `culmination helper task-helper` first, the command in `helper.instructions`, and follow what it prints; then give it the same output. The hooks let a helper write only its task's `paths` in the `worktree`, and only after `culmination phase claim <run> <attempt>`.
-4. You read each reported task's diff in the worktree. Accept it with `culmination phase accept-task <run> <task>`, or refuse it with `culmination phase refuse-task <run> <task> --reason "<what is wrong>"` and assign it again. Helpers never accept or refuse.
+2. For each ready task, `culmination phase assign <run> <task> --reviewer <task>-helper`, at most **five** at a time; start the next ready task when one is accepted. Its output is the helper's whole assignment: the `contract`, the `brief`, the `worktree`, a `report_template` and `helper`. It is also saved whole at `saved`: give a helper that path and its attempt id instead of pasting the output. The `brief` is the task as Shape planned it: its `notes` from the plan, each criterion's full `statement` with the other tasks that share it (`shared_with`), what each task it depends on changed (`upstream`), and where the accepted requirements, design and plan sit in the worktree (`shape`).
+3. Start each task's helper as the agent type `helper.agent` names, `culmination:task-helper`, and give it that whole output as its prompt. When the assignment has `helper.model`, start the helper on that model (the Agent tool's `model`, or the model of the subagent on Codex where it lets you choose one): it is what the project chose for this phase with `culmination models`. On Claude Code the hook sets it when you leave it out; never pick another. That agent type is Culmination's Build helper: it carries the helper's steps (claim the attempt, read the brief, tests first, run every check through `culmination phase check`, report and submit), its tools and the result path, so do not restate them. Add nothing of your own to the assignment; if the brief is not enough to build from, that is a gap in the plan to tell the user about. Where the host has no such agent type (Codex, or a session that does not list it), start a plain helper instead and have it run `culmination helper task-helper` first, the command in `helper.instructions`, and follow what it prints; then give it the same output. The hooks let a helper write only its task's `paths` in the `worktree`, and only after `culmination phase claim <run> <attempt>`.
+4. You read each reported task's diff in the worktree. Accept it with `culmination phase accept-task <run> <task>`, or refuse it with `culmination phase refuse-task <run> <task> --reason "<what is wrong>"` and assign it again. A task whose helper stopped without reporting is refused the same way, so a new helper can take it. Helpers never accept or refuse.
 5. If a plan check itself is broken (it names a test that does not exist, or a command the plan mistyped), do not start a new Shape and Build. Show the user the check and the fix, and on their word replace it; it asks them to confirm and keeps the task's paths and criteria:
 
    ```bash
    culmination phase correct-check <run> --task <task> --check '<check as the plan has it>' --to '<corrected command>' --reason "<what was wrong>"
    ```
 
+   When the task already has the corrected command as another check, the broken one is dropped instead, as long as the task keeps one check.
+
    A check that cannot run at all (command not found, not executable) is recorded as unknown, never as a pass or a fail.
-6. If `build.non_progress` names a task, stop working on it and tell the user what failed twice in the same way.
+6. If `build.non_progress` names a task, stop working on it and tell the user what failed in the same way: twice with nothing new, or three attempts in a row with the same outcome.
+7. If a helper stops because its task needs a file outside its paths, ask the user. On yes, `culmination phase amend <run> --path <glob> --task <task> --by <user> --reason "<why>"` adds the path to the plan, to that task and to its open attempt, so the same helper continues; without `--task` the path joins the plan only, which is enough for the snapshot but not for a helper.
 
 ## 4. Snapshot
 
@@ -76,7 +79,7 @@ Before the first checkpoint, the Engineering review of the snapshot gets one int
 culmination phase snapshot <run> --message "<what changed>"
 ```
 
-It commits everything changed in the worktree on `culmination/<run>` and moves the run to that commit. It is refused when the diff from the base reaches outside the plan's paths; revert those files, or ask the user to approve the paths: `culmination phase amend <run> --path <glob> --by <user> --reason "<why>"`.
+It commits everything changed in the worktree on `culmination/<run>` and moves the run to that commit. It is refused when the diff from the base reaches outside the plan's paths; revert those files, or ask the user to approve the paths: `culmination phase amend <run> --path <glob> --by <user> --reason "<why>"` (with `--task <task>` when a task still being built needs them).
 
 ## 5. Engineering review
 
@@ -90,19 +93,25 @@ Use at least the five lenses that best match what the tasks changed. Publish it 
 
 ## 6. Fix loop
 
-For each finding the user marks fix-required, add a corrective task linked to it:
+For each finding the user marks fix-required, add a corrective task linked to it. The finding may be one of the Engineering review, or one of this Build run's own `build-dod` report (a defect the done check found, for example a task whose checks fail on the final commit):
 
 ```bash
 culmination phase correct <run> <finding> --file .culmination/local/results/<finding>-fix.json
 ```
 
+The file needs only `notes`, the user's words for the fix: left out, the title is the finding's, the paths are the files its evidence cites that a plan task may write, and the checks are those tasks' checks. Give paths and checks yourself when the finding cites none, or when you know better. `culmination phase status <run>` names, among the blockers, every fix-required finding that has no corrective task yet, so an automatic fix round's findings show up there as your work.
+
+A finding whose fix was accepted and that is found open again gets a further task (`fix-<finding>-2`); one whose task is still in hand does not. A corrective task that was refused or never started stops blocking once the user decides its finding another way (defer or reject): you do not finish it.
+
 Before you show the user the findings to mark, check the paths each fix would need against the plan's `## Reservations` and the repository's coordination files (`AGENTS.md`, `STATUS.md`, `CODEOWNERS` or the like), and show any path another owner, agent or session holds beside its finding, so the user decides which findings to fix and which files may be touched in one answer, not two.
 
-The file holds `{"title", "criteria", "paths", "checks", "depends_on"}`: the criteria the finding affects, the paths the fix needs, and a check that fails before the fix and passes after it. Paths outside the plan come back as an amendment proposal for the user, not a task. Run the corrective task through step 3, snapshot again, and `culmination phase retarget <review run> <new snapshot sha> --verify`, then apply its lenses again: each rechecks its previous findings. For findings below the review's threshold, `culmination phase autofix <review run>` starts its one automatic fix round first; see the review skill, "Converging". What the round leaves is open again, never deferred for the user: show it at the checkpoint with the review's `earlier` findings, which do not block, and let the user decide each group. A finding the user resolved keeps its before-and-after check as evidence.
+The file holds `{"title", "criteria", "paths", "checks", "depends_on", "notes"}`: the criteria the finding affects (an empty list when it affects none, such as a code quality finding), the paths the fix needs, a check that fails before the fix and passes after it, and in `notes` what the user said when they asked for this fix, in their words (which way to fix it, what to leave alone; "fix it" when that is all they said). `notes` is required: the helper that builds the fix sees only the task. The harness writes the finding (title, consequence, evidence) into the task's notes ahead of yours, so the helper starts from what was found and what was asked. Paths outside the plan come back as an amendment proposal for the user, not a task. Run the corrective task through step 3, snapshot again, and `culmination phase retarget <review run> <new snapshot sha> --verify`, then apply its lenses again: each rechecks its previous findings. For findings below the review's threshold, `culmination phase autofix <review run>` starts its one automatic fix round first; see the review skill, "Converging". A finding the user deferred or rejected stays decided through re-reviews: a lens that reports it again under its id does not reopen it. What the round leaves is open again, never deferred for the user: show it at the checkpoint with the review's `earlier` findings, which do not block, and let the user decide each group. A finding the user resolved keeps its before-and-after check as evidence.
 
 ## 7. Done and the checkpoint
 
 After the final snapshot, run `culmination phase verify <run>`: it runs every accepted task's checks on that commit, which row 1 cites and the checkpoint needs (this is not `snapshot --verify`, which rechecks a review's findings). Then apply the `build-dod` checklist as in step 2. Row 4 cites the Engineering run started with `--for <run>` whose target is the final snapshot. Then `culmination phase publish <run>` and show the checkpoint: tasks and their checks, criteria, the Engineering findings and any unmet rows. When `culmination phase status <run>` shows `build.branch_note`, tell the user what it says, once, with the checkpoint: the branch is not in their repository yet and how it gets there.
+
+`culmination phase status <run>` lists under `linked` the blocking findings of the Engineering review started for this run. Show them with the checkpoint: accept-candidate is refused while one is still open there.
 
 **The checkpoint is the user's:** **accept-candidate** (the candidate goes to Evaluate; nothing is merged), **request-changes** (back to step 3 with their notes), **reject** or **cancel** (the branch stays as unaccepted work). Record only their choice, in their words:
 
@@ -111,3 +120,5 @@ culmination phase decide <run> <checkpoint> <choice> --by <user> --note "<their 
 ```
 
 Never merge `culmination/<run>` into another branch, and never treat your own judgment or a passing checklist as the user's decision.
+
+When the user accepts a correction Build (`build.corrects` is set), start Evaluate from its accepted checkpoint right away, as the evaluate skill says: the criteria it corrected are proven only there.
