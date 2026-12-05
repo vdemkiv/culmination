@@ -21,6 +21,15 @@ event=${1:-}
 [ -n "${CULMINATION_BIN:-}" ] || CULMINATION_BIN=${TASKPLANE_BIN:-}
 host=${2:-}
 payload=$(cat)
+# Claude Code: put the launcher beside this file on the Bash tool's PATH for
+# this session, so `culmination` works with nothing installed by hand. The
+# folder is not named bin/, which Claude Code would add itself, because a
+# plugin with a top-level bin/ cannot be added from claude.ai or the desktop
+# app's Plugins page. It goes last, so a `culmination` already on PATH wins.
+if [ "$event" = "session-start" ] && [ -z "$host" ] && [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+  here=$(cd "$(dirname "$0")" && pwd) &&
+    printf 'export PATH="$PATH:%s"\n' "$here" >>"$CLAUDE_ENV_FILE" 2>/dev/null
+fi
 # The host process running this hook: in Claude Code it keeps a session's runs across /clear.
 CULMINATION_HOST_PID=${CLAUDE_PID:-$PPID}
 export CULMINATION_HOST_PID

@@ -6,7 +6,7 @@ A thin adapter: five phase skills, two helper agent types and the hooks. The `re
 
 ## Hooks
 
-The hooks are plugin-level, so they apply to every phase and every agent of Culmination, and stay out of everything else. Each event calls `bin/culmination-hook <event>`, a small wrapper around `culmination hook <event>`:
+The hooks are plugin-level, so they apply to every phase and every agent of Culmination, and stay out of everything else. Each event calls `launcher/culmination-hook <event>`, a small wrapper around `culmination hook <event>`:
 
 | Event | Entry point | What it does |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ It needs Claude Code, git and curl; everything it fetches is public, so no GitHu
 
 **Teammates.** Commit `.claude/settings.json` and `.culmination/`. A teammate who opens the project in Claude Code and trusts the folder is offered the marketplace and the plugin; the plugin's first `culmination` command fetches the build. They need nothing else, or they can run the same one command.
 
-**How the binary arrives.** Claude Code puts the plugin's `bin/` on the Bash tool's PATH, and `bin/culmination` is a launcher: it runs the release build matching the plugin's version, fetching `culmination-<version>-<target>.tar.gz` from release `v<version>` of the public repository with curl on first use and checking its SHA-256 (`CULMINATION_DOWNLOAD_URL` names another place that holds `<tag>/<asset>`). The bundle holds the binary with `lenses/`, `definitions/` and `checklists/`, which the binary finds beside itself. `~/.culmination/bin/culmination` links to the build the installer last installed, so the progress mod and Codex, which run outside the Bash tool's PATH, find it; the launcher makes that link only when there is none, so a project whose plugin is an older version never moves it back. Builds exist for macOS (Apple silicon and Intel) and Linux (x86_64 and arm64). The hook wrapper runs the build a project recorded in `.culmination/local/binary.json`, else `culmination` on PATH, else this launcher. `CULMINATION_BIN` overrides both, for a development build.
+**How the binary arrives.** The plugin's SessionStart hook adds its `launcher/` folder to the Bash tool's PATH (through `CLAUDE_ENV_FILE`), so a session opened after the plugin was installed finds `culmination`. The folder is not named `bin/`, which Claude Code would add by itself, because claude.ai and the desktop app's Plugins page refuse a plugin with a top-level `bin/`. `launcher/culmination` is a launcher: it runs the release build matching the plugin's version, fetching `culmination-<version>-<target>.tar.gz` from release `v<version>` of the public repository with curl on first use and checking its SHA-256 (`CULMINATION_DOWNLOAD_URL` names another place that holds `<tag>/<asset>`). The bundle holds the binary with `lenses/`, `definitions/` and `checklists/`, which the binary finds beside itself. `~/.culmination/bin/culmination` links to the build the installer last installed, so the progress mod and Codex, which run outside the Bash tool's PATH, find it; the launcher makes that link only when there is none, so a project whose plugin is an older version never moves it back. Builds exist for macOS (Apple silicon and Intel) and Linux (x86_64 and arm64). The hook wrapper runs the build a project recorded in `.culmination/local/binary.json`, else `culmination` on PATH, else this launcher. `CULMINATION_BIN` overrides both, for a development build.
 
 
 ## Try it

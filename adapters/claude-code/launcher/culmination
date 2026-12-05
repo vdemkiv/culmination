@@ -1,7 +1,8 @@
 #!/bin/sh
-# Culmination launcher, shipped with the plugin. Claude Code adds the
-# plugin's bin/ to the Bash tool's PATH, so `culmination` works in any project
-# that enables the plugin, with nothing built or installed by hand.
+# Culmination launcher, shipped with the plugin. In Claude Code the plugin's
+# SessionStart hook (culmination-hook beside this file) adds this folder to
+# the Bash tool's PATH, so `culmination` works in any project that enables the
+# plugin, with nothing built or installed by hand.
 #
 # It runs the release build that matches this plugin's version, kept in
 # ~/.culmination/bin/<version>/ (CULMINATION_INSTALL_DIR overrides the parent

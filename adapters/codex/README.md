@@ -6,7 +6,7 @@ Codex is the second host. It runs the same phases (Shape, Build, Evaluate, Engin
 | --- | --- |
 | `.agents/plugins/marketplace.json` (repository root) | The marketplace Codex reads. It offers one plugin, `culmination`, from `./adapters/claude-code`. |
 | `adapters/claude-code/.codex-plugin/plugin.json` | The Codex manifest: the shared `skills/` and `hooks/codex.json`. Its version equals the Claude Code manifest's (a test checks). |
-| `adapters/claude-code/hooks/codex.json` | The Codex hooks. Each event calls `bin/culmination-hook <event> codex`, which runs `culmination hook <event> --host codex`. |
+| `adapters/claude-code/hooks/codex.json` | The Codex hooks. Each event calls `launcher/culmination-hook <event> codex`, which runs `culmination hook <event> --host codex`. |
 | `crates/culmination-cli/src/codex.rs` | The only host-specific code: what Codex does differently, below. |
 
 ## Install it

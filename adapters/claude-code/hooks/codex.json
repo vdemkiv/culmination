@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${PLUGIN_ROOT}/bin/culmination-hook\" session-start codex",
+            "command": "\"${PLUGIN_ROOT}/launcher/culmination-hook\" session-start codex",
             "timeout": 10
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${PLUGIN_ROOT}/bin/culmination-hook\" user-prompt codex",
+            "command": "\"${PLUGIN_ROOT}/launcher/culmination-hook\" user-prompt codex",
             "timeout": 5
           }
         ]
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${PLUGIN_ROOT}/bin/culmination-hook\" pre-tool codex",
+            "command": "\"${PLUGIN_ROOT}/launcher/culmination-hook\" pre-tool codex",
             "timeout": 10
           }
         ]
@@ -40,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${PLUGIN_ROOT}/bin/culmination-hook\" subagent-start codex",
+            "command": "\"${PLUGIN_ROOT}/launcher/culmination-hook\" subagent-start codex",
             "timeout": 5
           }
         ]
@@ -51,7 +51,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${PLUGIN_ROOT}/bin/culmination-hook\" subagent-stop codex",
+            "command": "\"${PLUGIN_ROOT}/launcher/culmination-hook\" subagent-stop codex",
             "timeout": 10
           }
         ]
@@ -62,7 +62,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${PLUGIN_ROOT}/bin/culmination-hook\" stop codex",
+            "command": "\"${PLUGIN_ROOT}/launcher/culmination-hook\" stop codex",
             "timeout": 10
           }
         ]

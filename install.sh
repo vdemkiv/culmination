@@ -176,7 +176,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 mkdir -p "$tmp/bin" "$tmp/.claude-plugin"
 raw() { curl -fsSL --retry 2 "${CULMINATION_RAW_URL:-https://raw.githubusercontent.com/$REPO/$REF}/$1"; }
-raw adapters/claude-code/bin/culmination >"$tmp/bin/culmination" || die "cannot read the launcher from $REPO#$REF"
+raw adapters/claude-code/launcher/culmination >"$tmp/bin/culmination" || die "cannot read the launcher from $REPO#$REF"
 raw adapters/claude-code/.claude-plugin/plugin.json >"$tmp/.claude-plugin/plugin.json" || die "cannot read the plugin manifest from $REPO#$REF"
 chmod +x "$tmp/bin/culmination"
 # Installing is what moves the user-wide link to this version.

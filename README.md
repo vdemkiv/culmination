@@ -20,6 +20,10 @@ The second plugin is optional: it shows progress beside the chat. Then ask Claud
 
 Then ask: **Run a Culmination review of HEAD**.
 
+### Claude desktop app
+
+Open **Plugins**, then **Add > Add marketplace > Add from a repository**, enter `vdemkiv/culmination` and add the `culmination` plugin (and `culmination-progress` if you want progress beside the chat). Then open a new session on your project in the **Code** tab and ask Claude to run `culmination setup`. Culmination runs in the Code tab; it does nothing in a plain chat.
+
 ### Codex, CI, or everything in one line
 
 From the Git project you want reviewed:
