@@ -1,6 +1,6 @@
 ---
 name: evaluate
-description: Evaluate a Culmination Build candidate against its accepted criteria - one row per criterion, proven with evidence by helper agents, the plan's regression checks re-run, contradictions listed and a correction proposed for every miss - then present a checkpoint the user decides. Read-only; it never fixes code. Use when the user wants to know whether an accepted Build delivers what Shape accepted.
+description: Evaluate a Culmination Build candidate against its accepted criteria - one row per criterion, proven with evidence by helper agents, the plan's regression checks and the whole test suite re-run before and after, the design's dependency graph checked against the built code, contradictions listed and a correction proposed for every miss - then present a checkpoint the user decides. Read-only; it never fixes code. Use when the user wants to know whether an accepted Build delivers what Shape accepted.
 ---
 
 # Culmination Evaluate
@@ -53,7 +53,8 @@ culmination phase assign <run> evaluate-criteria --reviewer <group>-helper --row
 
 Start each helper as the agent type the assignment's `helper.agent` names, `culmination:lens-helper`, with the whole assignment output as its prompt and nothing added (or, where that output is too long to pass, the path the output gives as `saved` and its attempt id); where the host has no such agent type, start a plain helper and have it run `culmination helper lens-helper` first and follow what it prints. When the assignment has `helper.model`, start the helper on that model (the Agent tool's `model`, or the model of the subagent on Codex where it lets you choose one): it is what the project chose for this phase with `culmination models`. On Claude Code the hook sets it when you leave it out; never pick another. The rows' rules are in the assignment's `prompt` file (`checklists/evaluate-criteria.md`). Each helper:
 
-- judges each row on the `statement` its assignment gives (the accepted wording; `requirements.md` may still hold older words the user reworded in Build), and starts a row marked `settled` from the evidence that passed it in the previous Evaluate, which the harness refuses to turn into `unknown`;
+- proves each row with what `## Environment` in the feature's `requirements.md` lists as available on this machine, and does not try what it lists as missing;
+- judges each row on the `statement` its assignment gives (the accepted wording; `requirements.md` may still hold older words the user reworded in Build), and starts a row marked `settled` from the evidence that passed it in the previous Evaluate, which the harness refuses to turn into `unknown`, and fails only with a finding whose evidence names a file in its `changed_since` (what the Build changed after that Evaluate): a verdict does not move on the same code;
 - proves each row on the candidate in the `worktree`: a machine row (it lists `tools`) through `culmination phase check <run> <attempt> evaluate-criteria/<id>`, using its `outcome_hint` and `evidence`; a reasoned row with the file, output or observation it inspected;
 - gives every row an evidence `kind`: `inspection`, `execution`, `simulation` or `live-host`. A row with `live_host: true` that has no live host is **unknown**, never a pass from a simulation, and never a product failure. `execution` means the built program ran under the criterion's real condition; when the condition was imitated (a race replayed in sequence, a clock set by hand, a service faked) the kind is `simulation`, and the rationale says what was imitated. A simulation that shows the criterion holds passes a row that is not `live_host`: a test that freezes or moves the clock is recorded `simulation` and `pass`, never `unknown` for that reason alone;
 - passes a row only when every part of the criterion's statement is proven. There is no pass with a reservation: when one part is missing ("icon and text" where only the text is shown), the row is `fail`, or `unknown` when it could not be checked, with a correction naming the missing part;
@@ -75,7 +76,17 @@ State the threshold at start (`--block`), asking the user once if they have not 
 culmination phase regression <run>
 ```
 
-It runs the plan's checks on the candidate in the checkout and records them (E-DOD-3). Until they pass on the candidate, the candidate stays blocked.
+It runs the plan's checks on the candidate in the checkout and records them (E-DOD-3). When the plan names the project's whole test suite under `## Regression`, it also runs that suite twice: on the code before Build (the accepted Shape snapshot, in a checkout of its own) and on the candidate. It can take as long as the suite takes twice, so give the command the longest timeout your shell allows. Until the plan's checks pass on the candidate, and while the suite passes before and fails on the candidate (an existing test the change broke), the candidate stays blocked. A suite that fails on both was failing before the change: it does not block, `evaluate.suite_note` says so, and you show the user which tests fail, comparing the two runs' `output_tail`.
+
+## 5b. Impact on existing code
+
+Shape mapped what the feature can break: the code dependencies in `requirements.md` and `## Dependency graph` in `design.md`. Evaluate proves the candidate kept to that map, on the other side of the same picture: rows E-DOD-8 (every caller the graph says the change touches still works, by a recorded run; new code's contracts match at both ends) and E-DOD-9 (nothing the graph left out was changed or broken: the diff from `evaluate.before_build`, each changed item's callers searched in the candidate). Hand those two rows to one helper of their own, after the regression run so it can cite the suite:
+
+```bash
+culmination phase assign <run> evaluate-dod --reviewer impact-helper --rows 8,9
+```
+
+Start it as in step 3. Each finding it reports cites a file the candidate changed, so it blocks until the user decides; a miss routes to Build (add the check, fix the caller) or to Shape (the graph was wrong). Fill the other `evaluate-dod` rows yourself in step 7, assigned as `--rows 1,2,3,4,5,6,7`.
 
 ## 6. Contradictions and corrections
 
@@ -83,7 +94,7 @@ It runs the plan's checks on the candidate in the checkout and records them (E-D
 
 ## 7. Done and the checkpoint
 
-Apply the `evaluate-dod` checklist as in step 2. Then `culmination phase publish <run>` and show the checkpoint: each criterion with its outcome, evidence kind and correction, the regression runs, the contradictions and any unmet rows.
+Apply the rest of the `evaluate-dod` checklist as in step 2, assigning `culmination phase assign <run> evaluate-dod --reviewer evaluate --rows 1,2,3,4,5,6,7` (rows 8 and 9 come from the impact helper of step 5b). Then `culmination phase publish <run>` and show the checkpoint: each criterion with its outcome, evidence kind and correction, the regression runs, the contradictions and any unmet rows.
 
 Show the evidence score with it (`evidence` in the checkpoint and in `culmination phase status <run>`): one number from 0 to 100 for this commit, with what each part earned and why (criteria by the kind of their proof, the Engineering review's rows and its findings about the change, the regression checks) and what would raise it (`raise`). Report it as the harness gives it and never work one out yourself. It says how strongly the candidate was proven, not how good the code is; it blocks nothing and decides nothing, and blockers are what they were. A candidate accepted on reading alone scores low even when every row passes: say so plainly, so the user can decide whether to merge on that proof.
 

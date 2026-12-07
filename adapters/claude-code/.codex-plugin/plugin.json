@@ -1,6 +1,6 @@
 {
   "name": "culmination",
-  "version": "2.0.0-alpha.17",
+  "version": "2.0.0-alpha.18",
   "description": "Culmination phases (Shape, Build, Evaluate, Engineering review) and the harness hooks that govern only Culmination's own runs. Separate from TaskPlane 1.",
   "skills": "./skills/",
   "hooks": "./hooks/codex.json",
