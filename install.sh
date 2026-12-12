@@ -18,10 +18,11 @@
 # 3. runs `culmination setup`: enables the plugin and its progress mod and
 #    disables TaskPlane 1 in the project's .claude/settings.json, and prepares
 #    .culmination/ (its own .gitignore keeps .culmination/local/ out of Git);
-# 4. Codex: adds the marketplace and installs the same culmination plugin. Codex
-#    keeps plugins per user, not per project; the plugin's hooks stay silent
-#    in every session that starts no Culmination run. It also links `culmination`
-#    into a folder on your PATH, since Codex does not add a plugin's bin/;
+# 4. Codex: adds the marketplace, installs the same culmination plugin and
+#    trusts its hooks, so Codex runs them without asking first. Codex keeps
+#    plugins per user, not per project; the plugin's hooks stay silent in
+#    every session that starts no Culmination run. It also links `culmination`
+#    into a folder on your PATH, since Codex does not add a plugin's launcher;
 # 5. installs every scanner a lens check can run and that is missing
 #    (gitleaks, semgrep, jscpd, shellcheck, actionlint, zizmor, hadolint,
 #    ruff, ...: `culmination tools` is the full list), so no review finds one
@@ -91,6 +92,12 @@ case ${CULMINATION_HOST:-} in
   *) die "CULMINATION_HOST is ${CULMINATION_HOST}; use claude, codex or both" ;;
 esac
 [ -n "$use_claude$use_codex" ] || die "neither Claude Code nor Codex was found; install Claude Code (https://code.claude.com) or Codex, then run this again"
+# A host that is not on this machine is named, so it is clear why it was left out.
+missing_host=
+if [ -z "${CULMINATION_HOST:-}" ] || [ "${CULMINATION_HOST:-}" = both ]; then
+  [ -n "$use_claude" ] || missing_host="Claude Code"
+  [ -n "$use_codex" ] || missing_host=Codex
+fi
 if [ -n "$use_claude" ]; then
   command -v claude >/dev/null 2>&1 || die "Claude Code is not on PATH; install it from https://code.claude.com, then run this again"
 fi
@@ -282,10 +289,13 @@ if [ -n "$use_codex" ]; then
   "$codex" plugin add culmination@culmination >/dev/null ||
     die "cannot install the culmination plugin in Codex; run codex plugin add culmination@culmination to see why"
   say "  installed the culmination plugin in Codex"
+  # Setup also trusts the plugin's hooks through Codex itself, so its first
+  # session runs them without a review prompt.
   # shellcheck disable=SC2086
-  out=$(CULMINATION_NO_TOOLS=1 CULMINATION_REPO=$REPO "$tmp/bin/culmination" setup --host codex $sharing_flag $models_flag) ||
+  out=$(CULMINATION_NO_TOOLS=1 CULMINATION_REPO=$REPO "$tmp/bin/culmination" setup --host codex --codex "$codex" $sharing_flag $models_flag) ||
     die "culmination setup refused: $out"
   list changed "  "
+  list warnings "  warning: "
   # Codex does not put a plugin's bin/ on PATH, so link the build there. The
   # install above pointed ~/.culmination/bin/culmination at this build.
   stable=${CULMINATION_INSTALL_DIR:-$HOME/.culmination/bin}/culmination
@@ -381,11 +391,12 @@ if [ -n "$use_claude" ]; then
   say "the project in Claude Code are offered the plugin, and its first command fetches the build."
 fi
 if [ -n "$use_codex" ]; then
-  say "Codex: it asks you once to review and trust the plugin's hooks; Culmination's rules apply"
-  say "only after that. Every phase runs inside Codex's sandbox: Culmination commits in its own"
-  say "repository under .culmination/local, and a Build branch is copied into yours when .git can be written."
+  say "In Codex every phase runs inside its sandbox: Culmination commits in its own repository"
+  say "under .culmination/local, and a Build branch is copied into yours when .git can be written."
   [ -z "$codex_notes" ] || say "$codex_notes"
 fi
+[ -z "$missing_host" ] ||
+  say "$missing_host is not on this machine, so it was not set up. Install it and run this again to add Culmination there too."
 say ""
 
 # 6. First review, right away. stdin is the pipe this script came through, so
