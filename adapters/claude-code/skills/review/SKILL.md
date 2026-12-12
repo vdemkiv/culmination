@@ -136,7 +136,7 @@ culmination review dispose <run> --file .culmination/local/results/dispositions.
 
 Either every finding in the call is recorded or none is; a refusal names the one that failed. Run the call as one plain command on its own, so the confirmation can quote the file.
 
-The other dispositions are `{"deferred": {"owner", "rationale", "revisit"}}`, `{"rejected": {"owner", "counterevidence"}}`, `{"resolved": {"owner", "evidence"}}` and `{"duplicate": {"of": "<finding>"}}`.
+The other dispositions are `{"deferred": {"owner", "rationale", "revisit"}}` (a deferral is Build work of this feature unless `revisit` says it comes after it: "later", "follow-up", "next release", "Ship"), `{"rejected": {"owner", "counterevidence"}}`, `{"resolved": {"owner", "evidence"}}` and `{"duplicate": {"of": "<finding>"}}`.
 
 **A deferral can break a criterion.** Deferring is the user accepting a trade-off, and a criterion may still promise what it gives up ("exactly once" while a crash can lose the alert). When `dispose` defers a finding of a Shape or Build run, or of a review serving one, its output has `criteria_check`: read the criteria it lists (in Shape, those in requirements.md), and if one can no longer hold in full, show the user that criterion beside the deferral and ask them right then how to reword it. Record their wording as `criteria_check.say` gives it (`culmination phase amend <build run> --criterion C-n --statement "..."` in Build, an edit of requirements.md in Shape), so Evaluate proves what was decided instead of failing a criterion the user already gave up. When none is affected, say so in one line.
 

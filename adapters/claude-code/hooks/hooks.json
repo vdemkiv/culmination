@@ -37,7 +37,7 @@
         ]
       },
       {
-        "matcher": "Agent|Task",
+        "matcher": "Agent|Task|SendMessage",
         "hooks": [
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/launcher/culmination-hook\" pre-tool", "timeout": 10 }
         ]
