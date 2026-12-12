@@ -25,6 +25,12 @@ What GitHub and the destination return (check names, reviewers' logins, a workfl
 
 In a project set up as shared, the harness also keeps the feature's pull request current after the commands that move a run. You do nothing for it. When a result carries `publish_warning`, tell the user what failed.
 
+## Who runs this phase
+
+On Claude Code the main conversation only leads; it does not run these steps. If you are the main session (not a `culmination:phase-agent`), start a `culmination:phase-agent` whose prompt is a short brief: the phase (`ship`), the user's request in their words, the feature, and the run, or the `--input <run>:<checkpoint>`, when there is one. Pass nothing else: no transcript, no file contents. It runs Ship in a fresh context up to the first point the user must answer and returns that point: show the user its `ask` as it is. When the user answers, record their choice yourself with the command it gave (`decide`, `dispose`, `amend`, `waive` and the other choices are refused inside the phase agent), then send the phase agent the user's answer and the command's result with `SendMessage` so it goes on; if it cannot be resumed, start a new phase agent with the run. When `decide` answers with `handoff`, start the next phase's agent with its `brief` right away. The user never clears the conversation or types anything to move between phases.
+
+On Codex, and when you are the phase agent, follow the steps below yourself.
+
 ## Stateless: resume from the harness
 
 Keep no state of your own. If you are not sure where a run stands, run `culmination phase list`, then `culmination phase status <run>`, and continue from its `stage` and its `ship` section (`destination`, `gate_problems`, `preview`, `preview_problems`, `ready_accepted`, `merge`, `deploy`, `delivery_problems`), not from memory. A Ship run another session left behind is not yours to finish or to drop silently: tell the user which run it is and what it would deploy, and offer to resume or abandon it (`culmination phase abandon <run> --by <user> --reason "<their words>"`, only on their word). Abandoning never undoes a merge or a deploy.
@@ -94,10 +100,10 @@ The workflow runs in plan mode on the pull request's branch: Terraform reads the
 
 ## 4. Review the deployment through the Ship lenses
 
-The deployment gets an Engineering review before the user is asked, as a build does. `culmination lenses` lists the lenses that fit Ship under `profiles.ship`: devops, sre, security, data-safety, cost-finops, scalability, privacy-compliance, and the Well-Architected operations, reliability, security and cost lenses. Choose at least the five that best match this deployment and say why each: for example security for who may deploy and what the deploy identity may do, data-safety when the plan touches a database or destroys anything, cost-finops when it adds billable resources, sre for rollback and the address check, devops for the workflow itself.
+The deployment gets an Engineering review before the user is asked, as a build does. `culmination lenses` lists the lenses that fit Ship under `profiles.ship`: devops, sre, security, data-safety, cost-finops, scalability, privacy-compliance, and the Well-Architected operations, reliability, security and cost lenses. Choose the ones that match this deployment and say why each: for example security for who may deploy and what the deploy identity may do, data-safety when the plan touches a database or destroys anything, cost-finops when it adds billable resources, sre for rollback and the address check, devops for the workflow itself, and the Well-Architected lenses for the Terraform the deployment declares. The harness refuses a lens with nothing to judge in the deployment; fewer than five is fine when fewer apply.
 
 ```bash
-culmination phase start --phase engineering --target <candidate> --base <the deploy branch's commit> --for <run> --lens '<lens>:<reason>' ... --by <user> --request "Review of the deployment of <feature>: deploy/, the deploy workflow and the plan in culmination phase status <run>"
+culmination phase start --phase engineering --target <candidate> --base <the deploy branch's commit> --for <run> --lens '<lens>:<reason>' --lens '<lens>:<reason>' --by <user> --request "Review of the deployment of <feature>: deploy/, the deploy workflow and the plan in culmination phase status <run>"
 ```
 
 Run it as the review skill describes: one read-only helper per lens, at most five at a time. Its findings follow the findings rule: those that touch what this change deploys block and go to the user; earlier ones are shown and do not block. Ship fixes none of them; a fix is a change, with its own Build and Evaluate.

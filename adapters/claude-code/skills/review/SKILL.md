@@ -31,14 +31,12 @@ Run `git rev-parse HEAD`. If `git status --porcelain` shows changes, tell the us
 
 ## 2. Choose lenses
 
-Run `culmination suggest --target <sha>` (add `--base <rev>` for a change). It lists suggested lenses with the files that matched, and the target `facts`.
+The harness picks the lenses: start the run without `--lens` and it applies the lenses that best match what the target touches, up to five, each with its reason (`reasons` in `culmination phase show <run>`); for the review of a Shape design it applies solution-design, architecture, tradeoffs and security plus the lenses that match the code the design names. Pass `--lens '<lens>:<reason>'` only when the user named lenses or something in the target needs a lens the harness did not pick; then name every lens you want, because the harness picks nothing when you name some.
 
-- Lenses the user named are always included.
-- Apply at least the **five** lenses that best match what the target touches. Rank by how much of the target falls in each lens's area, not by the order `suggest` prints.
-- Skip lenses with nothing to review, and never run all 32. If fewer than five genuinely apply, use those and say which lenses you left out and why.
-- You may add a lens that `suggest` missed when you can say what in the target needs it.
+- A lens with nothing to judge in the target is refused, and the refusal says what it looks for (for example the Well-Architected lenses review only cloud infrastructure files such as Terraform). Leave it out; never add a lens to make up a count. Fewer than five lenses is fine when fewer apply.
+- `culmination suggest --target <sha>` (add `--base <rev>` for a change) shows what matched and why, when you need to explain the set.
 
-Give each lens a one-line reason. Tell the user the set and the reasons in one message, then continue without waiting, unless you are dropping a lens they named.
+Tell the user the set and the reasons in one message, then continue without waiting, unless you are dropping a lens they named.
 
 ### Tools, before the run starts
 
@@ -52,7 +50,7 @@ Run `culmination tools --target <sha>`. `missing` lists each machine check that 
 ## 3. Start
 
 ```bash
-culmination review start --target <sha> --base <rev> --lens '<lens>:<reason>' --lens '<lens>:<reason>' --block <severity> --by <user> --request "<the user's request, in their words>"
+culmination review start --target <sha> --base <rev> --block <severity> --by <user> --request "<the user's request, in their words>"
 ```
 
 Leave out `--base` when the review covers the whole tree. Keep the returned `run`. Local state lives under `.culmination/local/`, which the folder's own `.gitignore` keeps out of Git. The rest of `.culmination/` is the project's shared record and is meant to be committed: each feature's `status.md` and run records under `.culmination/features/<feature>/`, and deferred findings under `.culmination/debt/`. The harness rewrites those after every command (the command's `records` lists what changed), so never edit them; point the user to the feature's `status.md` when they ask where things stand.
@@ -73,15 +71,15 @@ Whatever they choose, the signals belong in the report: the reviewer of the secu
 
 Assign every lens first, then fan out: hand each lens to its own helper agent, at most **five** running at a time; start the next lens when one finishes.
 
-1. Run `culmination review assign <run> <lens> --reviewer <lens>-helper`, one plain command per lens (the session is read-only, so no `;` and no redirection to a file). Its output is the helper's whole assignment: the `contract`, every `checks` row to report, the lens `prompt` file, a `result_template`, the run's `worktree` (a throwaway checkout of the target) and `helper`. The output is also saved whole at `saved`, so you never assign again just to see it: asking again for the same lens and reviewer before a helper claims it gives the same attempt back. Pass a helper either the output or that path with its attempt id.
-2. Start the helper as the agent type `helper.agent` names, `culmination:lens-helper`, and give it that whole output as its prompt. When the assignment has `helper.model`, start the helper on that model (the Agent tool's `model`, or the model of the subagent on Codex where it lets you choose one): it is what the project chose for this phase with `culmination models`. On Claude Code the hook sets it when you leave it out; never pick another. That agent type is Culmination's read-only helper: it carries the helper's steps, its tools and the result path, so do not restate or reword them, and add nothing of your own except what this skill says to pass on (the install signals above, for the lens that must read them).
+1. Run `culmination review assign <run> <lens> --reviewer <lens>-helper --brief`, one plain command per lens (the session is read-only, so no `;`, pipes or redirection to a file). It saves the helper's whole assignment (the `contract`, every `checks` row, the lens `prompt` file, a `result_template`, the run's `worktree`) at `saved` and prints only what you need: `attempt`, `saved`, `helper` and `helper_prompt`. Never parse or re-read the saved file yourself: it is the helper's. Asking again for the same lens and reviewer before a helper claims it gives the same attempt back.
+2. Start the helper as the agent type `helper.agent` names, `culmination:lens-helper`, with `helper_prompt` as its whole prompt, word for word. When `helper.model` is set, start the helper on that model (the Agent tool's `model`, or the model of the subagent on Codex where it lets you choose one): it is what the project chose for this phase with `culmination models`. On Claude Code the hook sets it when you leave it out; never pick another. That agent type is Culmination's read-only helper: it carries the helper's steps, its tools and the result path, so add nothing of your own except what this skill says to pass on (the install signals above, for the lens that must read them).
 3. Where the host has no such agent type (Codex, or a session that does not list it), start a plain helper instead and have it run `culmination helper lens-helper` first, the command in `helper.instructions`, and follow what it prints; then give it the same assignment output. Never write the helper's instructions yourself.
 
 The helper applies its one lens and submits that lens's report itself. Helpers are read-only and the hooks enforce it: they inspect, run `culmination review check`, write their result file under `.culmination/local/results/` and submit. They never start, assign, retarget, amend, publish, dispose or decide. The hook adds the helper's agent id to its `submit` and `check`, the first helper to check or submit an attempt owns it, and a helper whose attempt is still open is asked to finish it before it stops.
 
 For a single lens, or a checklist a phase fills itself, you may do the helper's work yourself: run `culmination helper lens-helper` and follow its steps with the assignment output, exactly as a helper would.
 
-When every helper has reported, check `culmination review status <run>`: `missing_reviews` must be empty. Re-run a helper for any lens still missing; never submit a lens report on a helper's behalf.
+When every helper has reported, check `culmination review status <run> --brief`: `missing_reviews` must be empty. Use `--brief` whenever you only need where the run stands; it leaves out rows that need nothing. Every command answers in JSON: read the fields you need from it as printed, never pipe it through `python`, `jq`, `sed` or `tr` (the run's lock refuses them). Re-run a helper for any lens still missing; never submit a lens report on a helper's behalf.
 
 ## What blocks, and what the user decides
 
