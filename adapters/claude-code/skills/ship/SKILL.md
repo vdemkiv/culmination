@@ -31,6 +31,17 @@ On Claude Code the main conversation only leads; it does not run these steps. If
 
 On Codex, and when you are the phase agent, follow the steps below yourself.
 
+## Experimental product release
+
+For a product Shape checkpoint use only this section. Never apply the ordinary single-repository merge, setup or deploy flow to it.
+
+1. From the coordinator, inspect `culmination product evaluate <run>:<checkpoint>` before a new release. Explain that the report covers checks only, not an Evaluate verdict. Inspect the coverage of unchanged clients and ask the owner to review the remaining risks. Stop for any blocker or unless `checks_passed` is true. To recover a release already in progress, inspect `culmination product ship <run>:<checkpoint>` directly.
+2. Use the user's reviewed JSON plan in explicit dependency order. Each changed repository needs the exact workflow from `culmination product workflow`, its own executable `deploy/product`, a protected GitHub environment, a protected lightweight candidate tag and reviewed deployment and recovery plan digests. Never invent digests, provision credentials, push commits or create tags implicitly. The workflow and driver must be in the evaluated commit. Missing setup requires separate work.
+3. Preview `culmination product ship <run>:<checkpoint> --plan release.json`. Show the exact candidate set, ordered steps, destinations, workflow identities, risks, rollback effects and next repository. Require the user's explicit approval of that operation. Only the main session may run `culmination product ship <run>:<checkpoint> --plan release.json --approve-release <key>` with the exact next key. In Codex relay the confirmation request and retry the identical command only after an affirmative answer such as “yes”.
+4. Inspect `culmination product ship <run>:<checkpoint> --sync` until the operation is resolved. If a receipt was lost, find the matching operation in Actions and reconcile with `--sync --run-id <id>`. Never guess or redispatch. Report every deployed, failed, rolled back, skipped or unknown repository. Only `complete: true` with current verification means all deployments succeeded.
+5. Review the next step with a fresh preview and approval. On failure stop all forward work. Preview `culmination product ship <run>:<checkpoint> --rollback`. Only after separate user approval may the main session run `culmination product ship <run>:<checkpoint> --rollback --approve-release <key>`. Sync each operation. Restore in reverse order, including a potentially partially changed failed repository. Recheck before proposing a retry.
+6. After complete delivery, tell the user which exact candidates still need to be merged into the repositories’ default branches. Preserve their SHAs with a fast-forward or merge commit and update the bound checkouts before the next snapshot. Check for automatic deployments triggered by merges. Never merge or push without authorization.
+
 ## Stateless: resume from the harness
 
 Keep no state of your own. If you are not sure where a run stands, run `culmination phase list`, then `culmination phase status <run>`, and continue from its `stage` and its `ship` section (`destination`, `gate_problems`, `preview`, `preview_problems`, `ready_accepted`, `merge`, `deploy`, `delivery_problems`), not from memory. A Ship run another session left behind is not yours to finish or to drop silently: tell the user which run it is and what it would deploy, and offer to resume or abandon it (`culmination phase abandon <run> --by <user> --reason "<their words>"`, only on their word). Abandoning never undoes a merge or a deploy.
@@ -117,7 +128,7 @@ Apply the `ship-dor` checklist yourself, following the helper's steps (`culminat
 - the review's findings, blocking ones first, and the findings deferred earlier that ship with it;
 - the commit, and that it is the one Evaluate accepted; the pull request, the deploy branch and the merge method;
 - each check and its state;
-- the evidence score (`evidence` in the checkpoint and in `culmination phase status <run>`): the number, what each part earned and why, and what would raise it. Say it as the harness gives it. It tells how strongly the candidate was proven on this commit; it is not a grade, it blocks nothing and a high score is not a go-ahead;
+- the evidence score (`evidence` in the checkpoint, or in `culmination phase status <run> --full`): the number, what each part earned and why, and what would raise it. Say it as the harness gives it. It tells how strongly the candidate was proven on this commit; it is not a grade, it blocks nothing and a high score is not a go-ahead;
 - anything blocking.
 
 **Deploying is the user's decision.** Accepting this checkpoint is their go-ahead to merge, apply exactly the plan shown and publish the product; nothing else is, not Evaluate's acceptance, not green checks and not a clean plan. Record only their choice, in their words:
@@ -142,7 +153,7 @@ It reads the pull request once more and merges it at exactly the candidate; GitH
 culmination phase deploy <run>
 ```
 
-The first call starts the workflow in apply mode on the deploy branch and watches it for about a minute and a half; call it again while `deploy.state` is `running` or `started`. The workflow applies the plan, publishes the product to a preview address, and lets it go live only once the preview answers; the product's address must then serve what the preview served, or the workflow puts the earlier release back and fails. `deploy.live` holds each address and its HTTP status. Report the outcome as it is: `succeeded`, `failed` with the run's address, or `not_seen` when no run appeared. Never start a deploy another way, and never start it twice: `culmination phase deploy <run> --again` starts the workflow once more after it ended, asks the user to confirm, and is run only when they asked for it.
+The first call starts the workflow in apply mode on the deploy branch and watches it for up to nine minutes without model calls (give the shell a ten-minute timeout); call it again only while `deploy.state` is still `running` or `started`, and never check the workflow some other way in between. The workflow applies the plan, publishes the product to a preview address, and lets it go live only once the preview answers; the product's address must then serve what the preview served, or the workflow puts the earlier release back and fails. `deploy.live` holds each address and its HTTP status. Report the outcome as it is: `succeeded`, `failed` with the run's address, or `not_seen` when no run appeared. Never start a deploy another way, and never start it twice: `culmination phase deploy <run> --again` starts the workflow once more after it ended, asks the user to confirm, and is run only when they asked for it.
 
 ## 8. Delivered, and the second checkpoint
 

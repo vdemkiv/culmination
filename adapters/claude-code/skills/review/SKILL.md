@@ -79,7 +79,11 @@ The helper applies its one lens and submits that lens's report itself. Helpers a
 
 For a single lens, or a checklist a phase fills itself, you may do the helper's work yourself: run `culmination helper lens-helper` and follow its steps with the assignment output, exactly as a helper would.
 
-When every helper has reported, check `culmination review status <run> --brief`: `missing_reviews` must be empty. Use `--brief` whenever you only need where the run stands; it leaves out rows that need nothing. Every command answers in JSON: read the fields you need from it as printed, never pipe it through `python`, `jq`, `sed` or `tr` (the run's lock refuses them). Re-run a helper for any lens still missing; never submit a lens report on a helper's behalf.
+**Waiting for helpers.** Never poll. On Claude Code start up to five helpers in the foreground in one message. On Codex or another background host, launch up to five and run `culmination phase wait <run> --launched <attempt1>,<attempt2>` with a ten-minute shell timeout. List every dispatched attempt still active, even while reading, and omit queued attempts. On `slot_free` fill the available slots from the queue, keeping at most five helpers running. Never relaunch a reader just because it is unclaimed. Update the list and wait again. Repeat on `still_running` after nine minutes. On `task_reported` review the Build reports, on `stalled` check which helper stopped, and on `done` check for missing work. If waiting directly on a subagent, use the longest timeout.
+
+**Fresh helpers.** A helper needs only its prompt, never the lead's conversation. On Codex, spawn each helper with `fork_turns: "none"` (no history), so its first request does not carry the whole lead context; the prompt already names the run, the attempt and the assignment file. Where the host cannot start a subagent without history, start it the usual way.
+
+When every helper has reported, check `culmination review status <run>`: `missing_reviews` must be empty. `status` is the short form, without rows that need nothing; add `--full` only when you need every row. Every command answers in JSON: read the fields you need from it as printed, never pipe it through `python`, `jq`, `sed` or `tr` (the run's lock refuses them). Re-run a helper for any lens still missing; never submit a lens report on a helper's behalf.
 
 ## What blocks, and what the user decides
 
