@@ -83,7 +83,7 @@ The request words are what `shape-dor` row 1 checks. Keep the returned `run`. Yo
    | T1 | Pure JSON escaper | - | `src/main.rs` | C-3, C-6 | `cargo test escape` |
    ```
 
-   Every check must run with what `## Environment` in requirements.md lists as available. Every caller in `## Dependency graph` whose behaviour the change touches is covered by a task's check, an existing test of that caller where there is one. At most 8 tasks; `-` for none; paths and checks are comma-separated backticked items; every task names at least one path, criterion and check, dependencies are acyclic, and every criterion is covered by some task. The machine check `shape-dod/PLAN` validates exactly this.
+   Every check must run with what `## Environment` in requirements.md lists as available. Every caller in `## Dependency graph` whose behaviour the change touches is covered by a task's check, an existing test of that caller where there is one. A task's paths name every file it will write, not only its code: templates, stylesheets and scripts, docs pages and their generated fragments, migrations (a folder as `dir/`), the existing tests it extends, and the transports or callers in `## Dependency graph` it changes; each path Build has to ask for later stops the run. At most 8 tasks; `-` for none; paths and checks are comma-separated backticked items; every task names at least one path, criterion and check, dependencies are acyclic, and every criterion is covered by some task. The machine check `shape-dod/PLAN` validates exactly this.
 
    Under the table, still inside `## Tasks`, give each task whose title does not say it all a short section of notes, headed by its id:
 
