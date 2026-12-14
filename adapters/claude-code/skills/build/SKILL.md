@@ -113,7 +113,9 @@ Run the review skill on the snapshot commit as its own run, linked to this one. 
 culmination phase start --phase engineering --target <snapshot sha> --base <plan commit> --for <run> --block <severity> --by <user> --request "Engineering review of the <slug> build"
 ```
 
-Leave out `--lens`: the harness applies the lenses that best match what the tasks changed, up to five, and refuses a lens with nothing to judge; see the review skill, "Choose lenses". Publish it and show the user its findings.
+Leave out `--lens`: the harness covers risks in the change and findings due at Build. Run all assignments in waves of at most five. It refuses a lens with nothing to judge; see the review skill, "Choose lenses". Publish it and show the user its findings.
+
+If Build DoD 4 alone fails because of a published Engineering blocker on this snapshot, use its exact `run-N/FINDING-ID` as an evidence item. Decide it in Engineering once. When it clears, resubmit only `build-dod/4` on the unchanged candidate. A new commit requires current checks and review.
 
 ## 6. Fix loop
 

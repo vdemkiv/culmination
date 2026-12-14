@@ -1,6 +1,6 @@
 ---
 name: review
-description: Run a Culmination Engineering review of an exact revision. Choose at least five lenses that match what changed, fan each out to its own helper agent, have every check recorded honestly, and present a checkpoint the user decides. Use when the user asks for a Culmination review, a lens review, or an engineering review of code or a change.
+description: Run a Culmination Engineering review of an exact revision. Cover the risks of the change with the assigned lenses, fan each out to its own helper agent, have every check recorded honestly, and present a checkpoint the user decides. Use when the user asks for a Culmination review, a lens review, or an engineering review of code or a change.
 ---
 
 # Culmination Engineering review
@@ -31,7 +31,9 @@ Run `git rev-parse HEAD`. If `git status --porcelain` shows changes, tell the us
 
 ## 2. Choose lenses
 
-The harness picks the lenses: start the run without `--lens` and it applies the lenses that best match what the target touches, up to five, each with its reason (`reasons` in `culmination phase show <run>`); for the review of a Shape design it applies solution-design, architecture, tradeoffs and security plus the lenses that match the code the design names. Pass `--lens '<lens>:<reason>'` only when the user named lenses or something in the target needs a lens the harness did not pick; then name every lens you want, because the harness picks nothing when you name some.
+Five limits helpers running at once. Run every assigned lens in waves. Compare `culmination suggest` with the actual selection. Explain omitted risks. Inspect `design_follow_up` in full status. Show missing rows, unknowns and open findings to the user. Reassign omissions before presenting a clean result. Explain the effect, what actually ran and what needs a decision.
+
+The harness picks the lenses: start the run without `--lens` and it covers the applicable risks and uses file matches to fill spare places, each with its reason (`reasons` in `culmination phase show <run>`); for the review of a Shape design it applies solution-design, architecture, tradeoffs and security plus the lenses that match the code the design names. Pass `--lens '<lens>:<reason>'` only when the user named lenses or something in the target needs a lens the harness did not pick; then name every lens you want, because the harness picks nothing when you name some.
 
 - A lens with nothing to judge in the target is refused, and the refusal says what it looks for (for example the Well-Architected lenses review only cloud infrastructure files such as Terraform). Leave it out; never add a lens to make up a count. Fewer than five lenses is fine when fewer apply.
 - `culmination suggest --target <sha>` (add `--base <rev>` for a change) shows what matched and why, when you need to explain the set.

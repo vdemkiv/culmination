@@ -100,6 +100,8 @@ It runs the plan's checks on the candidate in the checkout and records them (E-D
 
 ## 5b. Impact on existing code
 
+Use `caller_review` to check the original graph, baseline-to-candidate change and previous gaps together. Enumerate all callers before grading, including unchanged consumers. Report all missing checks in one correction. Distinguish browser execution from simulation. Reopen results when their candidate or obligation changed.
+
 Shape mapped what the feature can break: the code dependencies in `requirements.md` and `## Dependency graph` in `design.md`. Evaluate proves the candidate kept to that map, on the other side of the same picture: rows E-DOD-8 (every caller the graph says the change touches still works, by a recorded run; new code's contracts match at both ends) and E-DOD-9 (nothing the graph left out was changed or broken: the diff from `evaluate.before_build`, each changed item's callers searched in the candidate). Hand those two rows to one helper of their own, after the regression run so it can cite the suite:
 
 ```bash

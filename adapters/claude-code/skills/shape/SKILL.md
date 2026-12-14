@@ -35,6 +35,8 @@ culmination phase abandon <run> --by <user> --reason "<their words>"
 
 ## 1. Start
 
+When product files are missing or invalid, run `culmination product example`. Show the proposed IDs, paths and edges for confirmation. Keep bindings local, verify Git ignores them and never infer permission to edit another checkout. For headless Claude Code, include each confirmed sibling checkout with `--add-dir <path>` at launch.
+
 When the feature may span repositories, check for `.culmination/product.json` and run `culmination product discover` before starting. With a registered product, add `--repo <id>` for each intended change to preview its impact. This scans all explicitly bound checkouts for incoming and outgoing references. Without a definition it scans only this checkout. Explain which clients could break, what service, package or GitHub dependency connects them, and which owners are unknown, ambiguous or unscanned. Confirm consequential gaps with the user. A literal reference can be a sample or a third-party service. Never follow URLs, add repositories or grant write access based on a match. Record external assumptions and checks under `## Dependencies`. Reconcile confirmed planning dependencies in the shared definition and local bindings before starting. Keep private paths out of the plan.
 
 For a confirmed product, explain that the multi-repository path is experimental. If a prior deployment is absent from a member's HEAD, reconcile it by merging the exact deployed commit into its default branch and updating the binding's checkout before proceeding. Never bypass this by changing IDs. Add `--product-repo <id>` for each intended change to the start command below, or use `--product-snapshot <file>` with the intact output of `culmination product snapshot --repo <id>`. Review the returned scope. If a required checkout is missing or the CLI lacks product support, explain the gap and stop before proceeding as a single repository.
@@ -96,10 +98,12 @@ Use real project commands. Cover each participant's assigned criteria in reposit
 
 1. Write `.culmination/features/<slug>/design.md` with `## Components`, `## Interfaces`, `## Sequences`, `## Contracts`, `## Dependency graph`, `## Recovery` and `## Alternatives`, mapping every accepted criterion to a design element and the check that will prove it. For a change confined to one file, `## Recovery` may say not applicable and why.
 
+   To propose an in-scope replacement, edit the corresponding row in the feature's `requirements.md` before the design snapshot and keep its ID. The harness compares the snapshot with checkpoint 1 and lists the changes in `design_replacements`. Editing a row proposes it. Only the explicit checkpoint 2 decision in step 6 approves it.
+
    `## Dependency graph` is the code structure the feature changes and proposes, built from the code dependencies in `requirements.md` and checked again in the code now that the design is concrete:
    - **Existing code the design changes:** every changed module, model, function, endpoint, schema or stored format, then every place that uses it (`<path>:<line>`, found by searching the code), what the change does to that caller (unchanged and why, or how it changes), and the existing test that covers it, or `none`. Edge cases of callers count: an object used before it is saved, an older API version, a serializer, a background job, an admin page.
    - **New code the design proposes:** the new modules or components, which depends on which (and on which existing code), and the contract on each edge (call, inputs, outputs, errors). A cycle or an edge into code that other features own is stated and justified.
-   The plan's checks come from this graph: every changed caller and every edge's contract has a check.
+   Map every caller and edge to its failure mode, task or suite command and environment. Include browser callbacks, workers, migration restart and rollback, and unchanged clients where relevant. Resolve conflicts between the criterion and planned proof at design with the user.
 2. Write `.culmination/features/<slug>/plan.md` with one table under `## Tasks`, the format Build and Evaluate read:
 
    ```markdown
