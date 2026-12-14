@@ -85,7 +85,13 @@ Apply the `build-dor` checklist yourself, following the helper's steps (`culmina
    **Fresh helpers.** A helper needs only its prompt, never the lead's conversation. On Codex, spawn each helper with `fork_turns: "none"` (no history), so its first request does not carry the whole lead context; the prompt already names the run, the attempt and the assignment file. Where the host cannot start a subagent without history, start it the usual way.
 
 4. You read each reported task's diff in the worktree. Accept it with `culmination phase accept-task <run> <task>`, or refuse it with `culmination phase refuse-task <run> <task> --reason "<what is wrong>"` and assign it again. A task whose helper stopped without reporting is refused the same way, so a new helper can take it. Helpers never accept or refuse.
-5. Preserve the exact approved check. Fix implementation or runner problems. A check that cannot run is unknown. If the command itself needs to change, show the original, the proposed command and the proof difference to the user for a new Shape design decision.
+5. Preserve what the approved check proves. Fix implementation or runner problems first. If the check itself is broken (it names a test that does not exist, or a command the plan mistyped), do not start a new Shape. Show the user the check, the corrected command and why it proves the same thing, and on their word replace it; it asks them to confirm and keeps the task's paths and criteria:
+
+   ```bash
+   culmination phase correct-check <run> --task <task> --check '<check as the plan has it>' --to '<corrected command>' --reason "<what was wrong>"
+   ```
+
+   Never use it to weaken the proof: a command that checks nothing is refused, and a change to what must be proven needs a new Shape. A check that cannot run at all (command not found, not executable) is recorded as unknown, never as a pass or a fail.
 6. If `build.non_progress` names a task, stop working on it and tell the user what failed in the same way: twice with nothing new, or three attempts in a row with the same outcome.
 7. If a helper stops because its task needs a file outside its paths, ask the user. On yes, `culmination phase amend <run> --path <glob> --task <task> --by <user> --reason "<why>"` adds the path to the plan, to that task and to its open attempt, so the same helper continues; without `--task` the path joins the plan only, which is enough for the snapshot but not for a helper.
 
