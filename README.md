@@ -2,7 +2,11 @@
 
 Culmination takes a feature from idea to an evaluated, reviewed candidate inside Claude Code or Codex: Shape, Build, Evaluate and Engineering review, each held to its rules by one harness. It is for teams and product managers who want to build better and faster, with best practices built in and the review done before a pull request reaches a person.
 
-This repository is where Culmination is installed from: its plugin marketplace, the plugin's skills and hooks, the installer, and the prebuilt downloads under [Releases](https://github.com/vdemkiv/culmination/releases). It is an alpha.
+This repository is where Culmination is installed from: its plugin marketplace, the plugin's skills and hooks, the installer, and the prebuilt downloads under [Releases](https://github.com/vdemkiv/culmination/releases). The first beta is available for macOS and Linux.
+
+Multi-repository support is experimental. Start with a private project and review the proposed repositories, checks and changes at each decision. A passing check alone does not authorize delivery. Protected GitHub Actions deployment and cloud identity still need live validation.
+
+**Upgrading from alpha.24** — Update all hosts that share a checkout before resuming work. Beta.1 upgrades local state to format 44. Older binaries cannot open upgraded state. Run `culmination state info` and `culmination state migrate --dry-run` to inspect the upgrade first. Start the end-to-end trial in a fresh project.
 
 ## Install
 
@@ -56,7 +60,7 @@ Set a variable on the `sh` side of the pipe: `curl ... | CULMINATION_NO_TOOLS=1 
 
 ## Use it
 
-In Claude Code the phases are `/culmination:shape`, `/culmination:build`, `/culmination:evaluate` and `/culmination:review`, or just ask in your own words. See [the Claude Code plugin](adapters/claude-code/README.md) for the hooks and the rules of a run, and [Codex](adapters/codex/README.md) for what differs there.
+In Claude Code the phases are `/culmination:shape`, `/culmination:build`, `/culmination:evaluate`, `/culmination:review` and `/culmination:ship`, or just ask in your own words. See [the Claude Code plugin](adapters/claude-code/README.md) for the hooks and the rules of a run, and [Codex](adapters/codex/README.md) for what differs there.
 
 ## Problems and questions
 
@@ -64,4 +68,4 @@ Open an [issue](https://github.com/vdemkiv/culmination/issues).
 
 ## Terms
 
-Culmination is a commercial product. Copyright Volodymyr Demkiv, all rights reserved. During the alpha you may install and use it free of charge; the files here and the downloads are not open source. Its predecessor, [TaskPlane 1](https://github.com/vdemkiv/taskPlane), stays open source under its own name.
+Culmination is a commercial product. Copyright Volodymyr Demkiv, all rights reserved. During the beta you may install and use it free of charge. The files here and the downloads are not open source. Its predecessor, [TaskPlane 1](https://github.com/vdemkiv/taskPlane), stays open source under its own name.

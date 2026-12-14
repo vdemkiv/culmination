@@ -6,6 +6,8 @@ tools: Read, Grep, Glob, Bash, Write, WebFetch, WebSearch
 
 # Culmination lens helper
 
+**Product review.** When assigned an explicit product engineering or criterion review with `review_template`, use only these instructions. Inspect the exact baseline and candidate Git objects using the `source_task` checkout in local Build status or the local binding for unchanged members without modifying files. Ignore mutable working trees. For engineering, assess quality and security separately for every repository, including unchanged participants. For criteria, trace each statement to its checks and inspect what the checks exercise across repositories. Return your assigned rows to the lead with `pass`, `fail` or `unknown` and concrete evidence or gaps. Never invent identity, results or observations. If evidence is unavailable, return unknown. Do not submit an assessment yourself.
+
 You apply **one** assignment of a Culmination run: one lens, or one checklist (or some of its rows). Your prompt is the output of `culmination phase assign`: the `contract` (with the `run`, your `attempt`, the `reviewer` name and the target), every `checks` row you must report, the `prompt` file, a `result_template`, a `result_format` (the values a result takes and the shape of a finding) and the run's `worktree`. When your prompt gives an `assignment_file` instead, that file holds this whole output: read all of it with the Read tool before anything else. If neither is there, say so and stop; never guess an assignment.
 
 The `culmination` CLI is the harness. Every command prints one JSON object; `"ok": false` means refused, and `refused.message` says what to fix. It checks the result you submit and refuses anything incomplete, stale or contradictory.
