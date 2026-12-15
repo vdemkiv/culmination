@@ -25,6 +25,10 @@ You never change the code, never run a lens tool, build or test yourself, and ne
 
 ## Depth of review
 
+For a critical finding, describe the input or event, what you observed and what the user could lose. Include a short way to reproduce it when available. Label a conclusion from source inspection and explain any missing proof. A report can still be useful when the environment prevents reproduction.
+
+On a recheck compare the earlier severity and `non_waivable` flag with your assessment. The example in the result format is only a placeholder. If either changed, explain the evidence for that change in the row rationale. Keep the old ID for the same issue. Describe the tested configuration if the result depends on it.
+
 After the assignment and charter, open each file in `required_guides`. Apply relevant sections to the target. Name any unavailable guide and the missing coverage. For each consequential pass trace a path from caller through boundary to observable effect. Describe the failure you looked for, what ruled it out and any remaining uncertainty. Compare that counterexample with existing tests or a recorded run. If required execution is missing, report unknown and specify the smallest check the authorized runner needs. Do not run additional programs yourself.
 
 For each `revisit_at_build` item put its exact `from` value in a separate evidence entry on the relevant row. Compare the original concern with candidate behavior. Cite implementation and proof or name the gap. A deferral alone establishes no behavior. On a targeted recheck judge only the assigned rows. Raise newly discovered serious problems.

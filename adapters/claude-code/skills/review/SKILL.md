@@ -122,6 +122,8 @@ Run `culmination review publish <run>` as soon as every review is in; if you try
 - each finding: id, severity, one-line consequence, `file:line`,
 - `candidate_blockers`: what stops the reviewed code from being accepted.
 
+When `review_notes` is present, show each change of severity or non-waivable status with the prior and current values. Explain the reason from the review when available. If the reason is missing, say so. A row assessment may describe the defect without explaining the change. Group related observations for readability, keeping each ID, consequence and decision visible. A shared location alone cannot establish a duplicate. Offer a recommendation in plain language and leave the choice to the user.
+
 ## 6. The user's choices
 
 Dispositions and decisions belong to the user. Record only what they say, and record one answer in **one** `dispose` call, however many findings it covers: the user confirms each call, so a call per finding makes them confirm the same answer again and again. Never loop over findings.

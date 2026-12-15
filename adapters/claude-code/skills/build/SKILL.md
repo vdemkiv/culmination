@@ -107,6 +107,8 @@ It commits everything changed in the worktree on `culmination/<run>` and moves t
 
 ## 5. Engineering review
 
+When presenting Engineering results, include any `review_notes` from the review checkpoint. Show risk changes, the reason when known and any missing proof. Combine the explanation of related findings while retaining their separate IDs and the user's existing decisions.
+
 Run the review skill on the snapshot commit as its own run, linked to this one. Before it starts, run `culmination tools --target <snapshot sha>` and settle any missing scanner with the user as the review skill says ("Tools, before the run starts"); the review cannot install one once it has started.
 
 ```bash
