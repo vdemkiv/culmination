@@ -14,6 +14,7 @@ export type RunView = {
   stalled: number
   /** A current checkpoint waiting for the user's decision. */
   waitingCheckpoint: number | null
+  audit: boolean
   blockers: number
   /** Why this run's status could not be read this time; the rest is the last read. */
   error: string | null

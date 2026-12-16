@@ -52,7 +52,28 @@ test('the pane shows each run and what waits on the user', async ($, on) => {
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', text: /Tasks 2\/3/ }))?.text).toBe('Tasks 2/3 accepted')
-  expect((await ui.find({ type: 'Text', text: /Waiting on you/ }))?.text).toBe('Waiting on you: checkpoint 2, ready to accept')
+  expect((await ui.find({ type: 'Text', text: /Waiting on you/ }))?.text).toBe('Waiting on you: checkpoint 2, review the evidence')
+  expect((await ui.find({ type: 'Text', text: /Ended/ }))?.text).toContain('shape run-1 · candidate accepted')
+  await ui.unmount()
+})
+
+test('an audit asks for report review without implying delivery approval', async ($, on) => {
+  on('command.register', () => ({ value: { command: 'culmination' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('clock.every', () => ({ value: undefined }))
+  on('clock.now', () => ({ value: 1 }))
+  on('ui.status', () => ({ value: undefined }))
+  on('process.run', (_, e) => {
+    const out = e.argv.includes('list') ? LIST : { ...STATUS, status: { ...STATUS.status, review_brief: { purpose: 'repository_audit' } } }
+    return { value: { exitCode: 0, stdout: JSON.stringify(out), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  await $.session.start({ cwd: '/p', surface: 'desktop', isInteractive: true })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /Tasks 2\/3/ }))?.text).toBe('Tasks 2/3 accepted')
+  expect((await ui.find({ type: 'Text', text: /Waiting on you/ }))?.text).toBe('Waiting on you: checkpoint 2, review the report')
   expect((await ui.find({ type: 'Text', text: /Ended/ }))?.text).toContain('shape run-1 · candidate accepted')
   await ui.unmount()
 })
@@ -159,7 +180,7 @@ test('a call that outlives its timeout says so', async ($, on) => {
   await ui.unmount()
 })
 
-test('one run whose status fails keeps its last view, and the others stay', async ($, on) => {
+test('a failed poll hides only the stale decision prompt', async ($, on) => {
   const two = { ok: true, runs: [{ run: 'run-1', phase: 'engineering', outcome: 'active' }, { run: 'run-2', phase: 'build', outcome: 'active' }] }
   let broken = false
   const ui = await paneWith($, on, argv => {
@@ -172,7 +193,7 @@ test('one run whose status fails keeps its last view, and the others stay', asyn
   await ui.unmount()
   await $.session.start({ cwd: '/p', surface: 'terminal', isInteractive: true })
   const after = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await after.findAll({ type: 'Text', text: /Waiting on you/ })).length).toBe(2)
+  expect((await after.findAll({ type: 'Text', text: /Waiting on you/ })).length).toBe(1)
   expect((await after.find({ type: 'Text', text: /Status unavailable/ }))?.text).toBe(
     'Status unavailable: culmination failed (exit 101): boom',
   )

@@ -122,7 +122,7 @@ export function view(listed: Json, status: Json): RunView {
   const s = obj(status.status)
   const build = obj(status.build)
   const tasks = list(build.tasks)
-  const outcome = str(listed.outcome) ?? str(s.outcome) ?? 'unknown'
+  const outcome = str(s.outcome) ?? str(listed.outcome) ?? 'unknown'
   const checkpoint = num(s.checkpoint)
   const isWaiting =
     outcome === 'active' && checkpoint !== null && s.checkpoint_current === true
@@ -146,7 +146,8 @@ export function view(listed: Json, status: Json): RunView {
       : list(s.running_attempts).length,
     stalled: list(status.open_attempts).filter(a => obj(a).state === 'stalled').length,
     waitingCheckpoint: isWaiting ? checkpoint : null,
-    blockers: list(s.candidate_blockers).length,
+    audit: obj(s.review_brief).purpose === 'repository_audit',
+    blockers: list(s.candidate_blockers).length + (num(obj(s.candidate_attention).linked_blockers) ?? 0),
     error: null,
   }
 }
@@ -169,7 +170,7 @@ export function line(r: RunView): string {
   if (r.tasks) parts.push(`tasks ${r.tasks.done}/${r.tasks.total}`)
   if (r.waitingCheckpoint !== null) {
     parts.push(
-      r.blockers > 0
+      r.audit ? `audit report ${r.waitingCheckpoint} waits on you` : r.blockers > 0
         ? `checkpoint ${r.waitingCheckpoint} waits on you (${r.blockers} blockers)`
         : `checkpoint ${r.waitingCheckpoint} waits on you`,
     )
@@ -205,7 +206,7 @@ async function refresh($: EngineInterface, cwd: string): Promise<void> {
         runs.push(view(one, status.json))
       } else {
         const last = before.runs.find(v => v.run === id)
-        runs.push({ ...(last ?? view(one, {})), error: status.note })
+        runs.push({ ...(last ?? view(one, {})), waitingCheckpoint: null, error: status.note })
       }
     }
     next = { at: await $.clock.now(), runs, note: runs.length === 0 ? 'No Culmination runs yet.' : null }
@@ -263,7 +264,7 @@ export const register: Register = on => {
             {r.waitingCheckpoint !== null ? (
               <Text color="yellow">
                 Waiting on you: checkpoint {r.waitingCheckpoint}
-                {r.blockers > 0 ? `, ${r.blockers} blockers` : ', ready to accept'}
+                {r.missing > 0 ? ', reviews missing' : r.audit ? ', review the report' : r.blockers > 0 ? `, ${r.blockers} blockers` : ', review the evidence'}
               </Text>
             ) : (
               <Text dimColor>{attempts(r)}</Text>

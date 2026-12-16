@@ -1,6 +1,6 @@
 ---
 name: review
-description: Run a Culmination Engineering review of an exact revision. Cover the risks of the change with the assigned lenses, fan each out to its own helper agent, have every check recorded honestly, and present a checkpoint the user decides. Use when the user asks for a Culmination review, a lens review, or an engineering review of code or a change.
+description: Run a Culmination Engineering review of an exact revision. Cover the risks of the change with the assigned lenses, fan each out to its own helper agent, record actual coverage and uncertainties, and present a checkpoint the user decides. Use when the user asks for a Culmination review, a lens review, or an engineering review of code or a change.
 ---
 
 # Culmination Engineering review
@@ -17,6 +17,8 @@ Teammates may answer on that pull request. When a checkpoint waits and the user 
 
 ## Stateless: resume from the harness
 
+When a user gives a lasting constraint, record it locally with `culmination phase feedback <run> note --note "<constraint>"`. For an explicit request to wait, use `hold` instead of `note` and stop. Release only on explicit instruction with `culmination phase feedback <run> release --ref-id <hold> --note "<reason>"`. Release grants no approval. Read active holds and recent guidance on resume. Use full status for earlier entries. Keep secrets out of notes. On Claude Code the main conversation handles user choices. For an interrupted disposable checkout, use `culmination phase recover <run>`. Preserve edits if refused.
+
 Keep no state of your own. Everything about a run lives in the harness, so any session, yours or a fresh one, can pick it up. When a session starts, resumes or is compacted, the hooks add a short summary of the runs it owns. If a conversation was interrupted, or you are not sure where a run stands, run `culmination phase list`, then `culmination phase show <run>` and `culmination phase status <run>`. Continue from what they report (stage, missing reviews, open attempts, the latest checkpoint), not from memory. This phase also runs on its own; it needs no other phase to have run first.
 
 A run another session left behind (its target is an older revision, or `phase status` shows its open attempts `unclaimed` or `stalled`, and it has no accepted reviews or no checkpoint) is not yours to finish silently or to leave behind silently. Tell the user which run it is and what it targets, and offer to resume it or to abandon it. Abandon only when the user says so, in their words; it asks them to confirm, ends the run without a checkpoint and closes its open attempts (a Build run's worktree and branch are kept):
@@ -30,6 +32,8 @@ culmination phase abandon <run> --by <user> --reason "<their words>"
 Run `git rev-parse HEAD`. If `git status --porcelain` shows changes, tell the user the review covers the committed revision only, and ask whether to continue or commit first. Use `--base <rev>` below when the user asked about a change rather than the whole tree.
 
 ## 2. Choose lenses
+
+Inspect the contextual `recommendations` in `culmination suggest`. Treat deep, light and not applicable as starting points. Check the project commitments, dependency graph, changed consumers and recovery paths. Keep requested and policy-required perspectives. A file match alone does not establish an obligation. A full audit means investigating all relevant risks, with depth proportional to impact. Explain coverage limits. Give each selected perspective an independent reviewer. Do not tell them the other reviewers' conclusions.
 
 Five limits helpers running at once. Run every assigned lens in waves. Compare `culmination suggest` with the actual selection. Explain omitted risks. Inspect `design_follow_up` in full status. Show missing rows, unknowns and open findings to the user. Reassign omissions before presenting a clean result. Explain the effect, what actually ran and what needs a decision.
 
@@ -52,7 +56,7 @@ Run `culmination tools --target <sha>`. `missing` lists each machine check that 
 ## 3. Start
 
 ```bash
-culmination review start --target <sha> --base <rev> --block <severity> --by <user> --request "<the user's request, in their words>"
+culmination review start --target <sha> --base <rev> --by <user> --request "<the user's request, in their words>"
 ```
 
 Leave out `--base` when the review covers the whole tree. Keep the returned `run`. Local state lives under `.culmination/local/`, which the folder's own `.gitignore` keeps out of Git. The rest of `.culmination/` is the project's shared record and is meant to be committed: each feature's `status.md` and run records under `.culmination/features/<feature>/`, and deferred findings under `.culmination/debt/`. The harness rewrites those after every command (the command's `records` lists what changed), so never edit them; point the user to the feature's `status.md` when they ask where things stand.
@@ -89,17 +93,21 @@ When every helper has reported, check `culmination review status <run>`: `missin
 
 ## What blocks, and what the user decides
 
-Every open finding is the user's to decide; none is closed, deferred or left out for them. What differs is whether it holds the candidate back:
+For a repository audit (`review_brief.purpose = repository_audit`) the decision is about the report alone. Do not offer candidate approval or automatic repairs. In a delivery review, check the linked phase and its actual obligations.
 
-- A finding **about the change** blocks until the user disposes of it, whatever its severity. It is about the change when it cites a file the change touched (the files between `--base` and the target, plus what later retargets changed), or cites no file. Files in dot folders count like any other (`.github/workflows/ci.yml:12`). In a review without `--base` the whole target is the change. Shape's change is what it writes: a scanner's finding in code that was there before the feature is earlier. In the review of a design (an Engineering run `--for` a Shape run) a lens's own finding is about the design, so it blocks even when the file it cites is not changed yet, and a scanner's finding in the old code is earlier. A lens's own finding that points only at places (`file:line`) an earlier scanner finding points at is that same cause, so it is earlier too.
-- A failed row blocks with the findings that cite it (a finding's `check` is the row it failed): when every one of them is an earlier finding, the row does not block either; a failed row no finding cites always blocks.
-- An **earlier** finding does not block by itself: it cites only files the change left alone, so it was there before. An informational finding does not block either. `culmination phase status <run>` lists both under `earlier`, each with why.
+- Independent specialist observations are advice, including serious ones. Explain urgent risks first. Required checks, explicit non-waivable obligations and user-requested corrections keep their own authority. A reviewer cannot waive an approved criterion. Never turn a suggestion into a mandatory fix or silently close it.
+- Read `candidate_blockers` and linked rows for actual gates. Keep unknowns visible. A failed check and the findings that explain it describe one conversation. Preserve every ID and author. Runs without a review brief keep their pinned rules.
+- `earlier` can include open advice, prior issues and informational items. Read the reason. Use `status --full` for every ID.
 - A decision the user made in a related run is not asked again. A finding its reviewer marked `same_as` one the user deferred or rejected in the phase before or in its review carries that decision; `status` lists it under `decided_before` with where it was decided. Show those in one line each, as already decided, and change one only if the user says so (`dispose` works on it like on any finding). `decided_before` lists only decisions from earlier runs; decisions made in this run show in each blocker line and under `current_dispositions` in `status --full`. A blocker that says `fix-required` is already decided and waits for its fix, not for the user: never report it as a missing decision.
 - A machine check whose tool's last run failed is never reported pass, even when the helper judges every hit a false positive: it is reported fail with a finding that says so, and the user decides that finding.
 - After a change, a lens whose review still has a blocking finding reviews again to recheck it, even when no file in its scope changed. On a recheck of fixes (`--verify`), a lens with nothing open and no file globs keeps its review unless a file it cited changed.
-- A failed or unknown reasoned row stops blocking once the user has decided the finding that cites it; `status` lists such rows under `settled_rows` with that finding. Say so when you show the row. A reasoned row is never waived: `waive` is only for a machine check no tool could run.
+- A failed or unknown required checklist row stops blocking once the user has decided the finding that cites it; `status` lists such rows under `settled_rows` with that finding. Say so when you show the row. A reasoned row is never waived: `waive` is only for a machine check no tool could run.
 
-At every checkpoint show the user both groups, the blocking ones first and the earlier ones under their own heading, and ask what to do with each group in one question. Record their one answer in one `dispose` call. Never leave an earlier finding out because it does not block.
+### Synthesize before asking for a decision
+
+Read the full reviews. Group observations by triggering condition and consequence across lenses, even when they cite different files. `review_brief.compare` and `review_notes.same_location` are clues only. For each group identify the common failure, independent evidence, conflicting interpretations, uncertainty, impact on an actual commitment and a recommendation. Distinguish observed defects, plausible risks, suggestions and missing evidence. Never change the original severity or disposition. If you disagree, explain your assessment alongside the original. Never mark duplicates without the user's judgment.
+
+Lead with a compact decision summary, usually 100–150 words. Show what was assessed, what was omitted or not assessed, the few most consequential issues, and which decision is needed now. Link the full record with all observations. Offer one batch decision per shared outcome, list its exact IDs, and use a single `dispose` call for the user's answer. Leave undecided advice visible. The user can accept an accurate report without resolving individual suggestions.
 
 ## Converging: threshold, one fix round, verification
 
@@ -107,19 +115,19 @@ At every checkpoint show the user both groups, the blocking ones first and the e
 
 **Two rounds, then the user.** A review gets two re-review rounds of open findings in all, of either kind (`--verify` or full), because later rounds find little for what they cost. The harness refuses a third: publish, show the user every finding still open with what you would do about each, and let them decide (fix, defer or reject). A further round runs only when the user asks for one: add `--full` to the retarget or snapshot (with `--verify` for a recheck), which asks them to confirm. Once the user decides a finding at a checkpoint (fix, defer or reject), the rounds start again for the work their answer asks for. In a review of a design or plan, a new finding a `--verify` recheck comes across, below high, is shown under `earlier` for the user and neither blocks nor counts toward a round, so the review settles on the fixes. Each stage of a run (requirements, design and plan) gets its own two rounds, and `status` shows them under `rounds` (`used`, `limit`, `left`). Once the user has marked every finding still open fix-required, the `--verify` recheck of those fixes is not one of the limited rounds: run it after the fixes, so the review covers the final commit. A Build is not accepted while its Engineering review covers an older commit.
 
-At start, state the severity below which the run may fix findings by itself, once, with `--block <severity>` (critical, high, medium, low or informational). Ask the user once if they have not said; without it there is no automatic fix round. The threshold no longer decides what blocks (see "What blocks" above). After a review is published:
+Leave automatic fixes off unless the user has explicitly authorized a delivery fix round and chosen its threshold. Only then pass `--block <severity>` at start. Never ask an audit user for a threshold.
 
 1. `culmination phase autofix <run>` starts the run's one automatic fix round: open findings below the threshold that are about the change become fix-required, owned by the requester. Earlier and informational findings are not touched: they block nothing and wait for the user. It does not ask, and it runs once per run.
 2. Fix them within the run's paths.
 3. Re-review with `--verify` (`culmination phase retarget <run> <sha> --verify`, or `culmination phase snapshot <run> --verify` for a writing phase); a plain retarget is refused while the round is open. Each lens with findings gets a contract naming them; report one row per previous finding (`resolved`, `still-open` or `regressed`, with evidence), and report still-open and regressed ones again under their ids. A recheck does not review the target afresh, but a new problem it comes across is reported as a finding at any severity, so nothing stays in a helper's notes. A new finding of a recheck is not a reason for another fix round: it goes to the user at the checkpoint with the rest. A full re-review is the default otherwise.
-4. Nothing is deferred automatically. A finding the round did not settle is open again and blocks like any finding about the change; `left_open` in `culmination phase status <run>` lists them. `auto_fixed` lists only findings a re-review confirmed resolved; `auto_fix_marked` lists the ones the round marked that are not confirmed yet, so a round with no code change shows nothing as fixed. The round covers findings below the threshold only: with `--block low` that is the informational ones, so choose the threshold by what the run may fix without asking (`--block high` covers medium and lower). Present the checkpoint with `auto_fixed`, `left_open`, `earlier` and the blockers, and ask the user what to do with what is left: fix it, defer it as debt they own, or reject it. Ask once, for every open finding together, and say for each what you would do and why, so one answer settles the checkpoint. When they say fix, make every fix in one round and recheck with `--verify`; what that recheck newly reports is shown with the result, and a further round starts only when the user asks for one.
+4. Nothing is deferred automatically. A finding the round did not settle returns to its ordinary advice or obligation status; `left_open` in `culmination phase status <run>` lists them. `auto_fixed` lists only findings a re-review confirmed resolved; `auto_fix_marked` lists the ones the round marked that are not confirmed yet, so a round with no code change shows nothing as fixed. The round covers findings below the threshold only: with `--block low` that is the informational ones, so choose the threshold by what the run may fix without asking (`--block high` covers medium and lower). Present the checkpoint with `auto_fixed`, `left_open`, `earlier` and the blockers, and ask the user what to do with what is left: fix it, defer it as debt they own, or reject it. Ask once, for every open finding together, and say for each what you would do and why, so one answer settles the checkpoint. When they say fix, make every fix in one round and recheck with `--verify`; what that recheck newly reports is shown with the result, and a further round starts only when the user asks for one.
 
 ## 5. Publish and report
 
 Run `culmination review publish <run>` as soon as every review is in; if you try to end the turn first, the hooks remind you once. Then run `culmination review status <run>` and `culmination review show <run>`. Report briefly:
 
 - the lenses applied and why, and whether the report is complete,
-- each finding: id, severity, one-line consequence, `file:line`,
+- a short synthesis with the full finding IDs, severity, consequences and locations available in the linked record,
 - `candidate_blockers`: what stops the reviewed code from being accepted.
 
 When `review_notes` is present, show each change of severity or non-waivable status with the prior and current values. Explain the reason from the review when available. If the reason is missing, say so. A row assessment may describe the defect without explaining the change. Group related observations for readability, keeping each ID, consequence and decision visible. A shared location alone cannot establish a duplicate. Offer a recommendation in plain language and leave the choice to the user.
@@ -156,7 +164,7 @@ Only the user can waive an unknown machine check when the harness recorded that 
 culmination phase waive <run> <lens>/<check> --by <user> --reason "<their words>"
 ```
 
-For the checkpoint, offer: **accept-report** (the report is accurate; the code is not accepted), **accept-candidate** (the code is accepted; refused while blockers remain), **request-changes**, **reject** or **cancel**.
+For an audit offer accept-report, request-changes, reject or cancel. For delivery checkpoints, offer: **accept-report** (the report is accurate; the code is not accepted), **accept-candidate** (the code is accepted; refused while blockers remain), **request-changes**, **reject** or **cancel**.
 
 ```bash
 culmination review decide <run> <checkpoint> <choice> --by <user> --note "<their words>"

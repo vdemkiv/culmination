@@ -44,6 +44,8 @@ For a product Shape checkpoint use only this section. Never apply the ordinary s
 
 ## Stateless: resume from the harness
 
+When a user gives a lasting constraint, record it locally with `culmination phase feedback <run> note --note "<constraint>"`. For an explicit request to wait, use `hold` instead of `note` and stop. Release only on explicit instruction with `culmination phase feedback <run> release --ref-id <hold> --note "<reason>"`. Release grants no approval. Read active holds and recent guidance on resume. Use full status for earlier entries. Keep secrets out of notes. On Claude Code the main conversation handles user choices.
+
 Keep no state of your own. If you are not sure where a run stands, run `culmination phase list`, then `culmination phase status <run>`, and continue from its `stage` and its `ship` section (`destination`, `gate_problems`, `preview`, `preview_problems`, `ready_accepted`, `merge`, `deploy`, `delivery_problems`), not from memory. A Ship run another session left behind is not yours to finish or to drop silently: tell the user which run it is and what it would deploy, and offer to resume or abandon it (`culmination phase abandon <run> --by <user> --reason "<their words>"`, only on their word). Abandoning never undoes a merge or a deploy.
 
 ## 0. The deployment, once per project

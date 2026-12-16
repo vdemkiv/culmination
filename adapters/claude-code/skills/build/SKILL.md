@@ -35,6 +35,8 @@ When Shape returns `next.product_build` or the accepted Shape run has a `product
 
 ## Stateless: resume from the harness
 
+When a user gives a lasting constraint, record it locally with `culmination phase feedback <run> note --note "<constraint>"`. For an explicit request to wait, use `hold` instead of `note` and stop. Release only on explicit instruction with `culmination phase feedback <run> release --ref-id <hold> --note "<reason>"`. Release grants no approval. Read active holds and recent guidance on resume. Use full status for earlier entries. Keep secrets out of notes. On Claude Code the main conversation handles user choices.
+
 Keep no state of your own. When a session starts, resumes or is compacted, the hooks add a short summary of the runs it owns. If you are not sure where a run stands, run `culmination phase list`, then `culmination phase show <run>` and `culmination phase status <run>`. Continue from what they report (`build.tasks`, `build.ready`, `build.criteria`, `build.non_progress`, missing reviews, the latest checkpoint), not from memory.
 
 A run another session left behind (its target is an older revision, or `phase status` shows its open attempts `unclaimed` or `stalled`, and it has no accepted reviews or no checkpoint) is not yours to finish silently or to leave behind silently. Tell the user which run it is and what it targets, and offer to resume it or to abandon it. Abandon only when the user says so, in their words; it asks them to confirm, ends the run without a checkpoint and closes its open attempts (a Build run's worktree and branch are kept):
@@ -44,6 +46,8 @@ culmination phase abandon <run> --by <user> --reason "<their words>"
 ```
 
 ## 1. Start
+
+For a recurring or consequential failure, review prior attempts in guidance. Distinguish containment from correction. Record the investigation with `culmination phase investigate <run> --failure <id> --expected "<expected>" --observed "<observed>" --hypothesis "<testable cause>"`. Reuse the ID on subsequent attempts. Cite a workaround with `--containment`, a fix with `--correction` and a discriminating test with both `--before` and `--after`. Explain what changed before retrying. No extra checkpoint is required. A note cannot settle a failed check.
 
 Build starts from a feature's accepted plan. `culmination board` lists every feature under `.culmination/features/` with its state, ready ones first (`page` is a table to show the user): a feature is ready when its plan is accepted, it is not parked and everything it depends on is delivered. Name the feature the user means, or `next` when they ask for the next ready one:
 
@@ -112,10 +116,10 @@ When presenting Engineering results, include any `review_notes` from the review 
 Run the review skill on the snapshot commit as its own run, linked to this one. Before it starts, run `culmination tools --target <snapshot sha>` and settle any missing scanner with the user as the review skill says ("Tools, before the run starts"); the review cannot install one once it has started.
 
 ```bash
-culmination phase start --phase engineering --target <snapshot sha> --base <plan commit> --for <run> --block <severity> --by <user> --request "Engineering review of the <slug> build"
+culmination phase start --phase engineering --target <snapshot sha> --base <plan commit> --for <run> --by <user> --request "Engineering review of the <slug> build"
 ```
 
-Leave out `--lens`: the harness covers risks in the change and findings due at Build. Run all assignments in waves of at most five. It refuses a lens with nothing to judge; see the review skill, "Choose lenses". Publish it and show the user its findings.
+Supply `--block <severity>` only for an explicitly authorized automatic correction round. Keep advice distinct from delivery obligations. Follow the review synthesis guidance and offer a batch decision where several IDs have the same outcome. Leave out `--lens` for contextual routing. Run all assignments in waves of at most five. It refuses a lens with nothing to judge; see the review skill, "Choose lenses". Publish it and show the user its findings.
 
 If Build DoD 4 alone fails because of a published Engineering blocker on this snapshot, use its exact `run-N/FINDING-ID` as an evidence item. Decide it in Engineering once. When it clears, resubmit only `build-dod/4` on the unchanged candidate. A new commit requires current checks and review.
 
