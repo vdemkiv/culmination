@@ -69,8 +69,13 @@ for dir in $candidates; do
 done
 IFS=$old_ifs
 
-# Nothing to govern here: say nothing, run nothing.
-[ -n "$state" ] || exit 0
+# The first hosted start needs a witness before the run exists.
+if [ -z "$state" ]; then
+  case "$event:$payload" in
+    pre-tool:*culmination*start*) ;;
+    *) exit 0 ;;
+  esac
+fi
 
 bin=${CULMINATION_BIN:-}
 if [ -z "$bin" ] && [ -n "$state" ] && [ -f "$state/binary.json" ]; then

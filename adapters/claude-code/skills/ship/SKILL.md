@@ -44,6 +44,10 @@ For a product Shape checkpoint use only this section. Never apply the ordinary s
 
 ## Stateless: resume from the harness
 
+Use the saved assignment path and brief handoff. When `context_preflight.read_in_parts` is true, read successive ranges in the assigned context until complete. Leave full transcripts out of the lead handoff. Present owner choices in the owning session. Use a named JSON file for dispositions. A decision with `--simulate` only previews the proposal and must never count as consent.
+
+Preserve the accepted plan, delivery checks and human decisions through handoff. A preview cannot authorize shipping.
+
 When a user gives a lasting constraint, record it locally with `culmination phase feedback <run> note --note "<constraint>"`. For an explicit request to wait, use `hold` instead of `note` and stop. Release only on explicit instruction with `culmination phase feedback <run> release --ref-id <hold> --note "<reason>"`. Release grants no approval. Read active holds and recent guidance on resume. Use full status for earlier entries. Keep secrets out of notes. On Claude Code the main conversation handles user choices.
 
 Keep no state of your own. If you are not sure where a run stands, run `culmination phase list`, then `culmination phase status <run>`, and continue from its `stage` and its `ship` section (`destination`, `gate_problems`, `preview`, `preview_problems`, `ready_accepted`, `merge`, `deploy`, `delivery_problems`), not from memory. A Ship run another session left behind is not yours to finish or to drop silently: tell the user which run it is and what it would deploy, and offer to resume or abandon it (`culmination phase abandon <run> --by <user> --reason "<their words>"`, only on their word). Abandoning never undoes a merge or a deploy.
@@ -162,3 +166,7 @@ The first call starts the workflow in apply mode on the deploy branch and watche
 Apply the `ship-dod` checklist as in step 5, `culmination phase publish <run>`, and show the user what happened: what was applied, the deploy's state and run, what answered at the address, and what is left for people (DNS records a new domain needs, a failed step and where to look). Record their choice with `culmination phase decide` as above: **accept-candidate** says it is delivered (refused while the deploy failed, is still running, was not seen, or the address does not answer), **accept-report** says the report is accurate, for example when the deploy failed and they will handle it.
 
 Never treat your own judgment or a passing checklist as the user's decision, and never repair a failed deploy.
+
+## Retrospective
+
+At the end of the work use `culmination phase retro <run>` for a private summary of actual outcomes, remaining questions and follow-ups. With the user's direction record an owned follow-up using `culmination phase feedback <run> lesson --owner "<owner>" --note "<lesson or action>"`. This adds no approval step and never resolves an obligation.

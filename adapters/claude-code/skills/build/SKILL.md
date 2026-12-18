@@ -35,9 +35,15 @@ When Shape returns `next.product_build` or the accepted Shape run has a `product
 
 ## Stateless: resume from the harness
 
+Use the task's `guidance` to revisit outstanding technical questions and source findings. For a recurring failure, add `--alternative` and `--affected` to `phase investigate` when there is a competing explanation and a recorded comparison. Name affected machine check IDs or exact `task/command` names from Build verification. A missing comparison means the rerun evidence is incomplete. Matching results still need human judgment about cause.
+
+Use the saved assignment path and brief handoff. When `context_preflight.read_in_parts` is true, read successive ranges in the assigned context until complete. Leave full transcripts out of the lead handoff. Present owner choices in the owning session. Use a named JSON file for dispositions. A decision with `--simulate` only previews the proposal and must never count as consent.
+
+Check the task’s declared read inputs alongside its write paths and prerequisites. A change to upstream work can reopen a dependent task. Respect the current ready list even when earlier evidence exists. Preserve delivery checks from the accepted plan and its dependencies.
+
 When a user gives a lasting constraint, record it locally with `culmination phase feedback <run> note --note "<constraint>"`. For an explicit request to wait, use `hold` instead of `note` and stop. Release only on explicit instruction with `culmination phase feedback <run> release --ref-id <hold> --note "<reason>"`. Release grants no approval. Read active holds and recent guidance on resume. Use full status for earlier entries. Keep secrets out of notes. On Claude Code the main conversation handles user choices.
 
-Keep no state of your own. When a session starts, resumes or is compacted, the hooks add a short summary of the runs it owns. If you are not sure where a run stands, run `culmination phase list`, then `culmination phase show <run>` and `culmination phase status <run>`. Continue from what they report (`build.tasks`, `build.ready`, `build.criteria`, `build.non_progress`, missing reviews, the latest checkpoint), not from memory.
+Keep no state of your own. When a session starts, resumes or is compacted, the hooks add a short summary of the runs it owns. If you are not sure where a run stands, run `culmination phase list`, then `culmination phase status <run>`. Use `culmination phase show <run> --brief` only for missing request or scope details and `culmination phase show <run> --lens <id>` for individual evidence. Continue from what they report (`build.tasks`, `build.ready`, `build.criteria`, `build.non_progress`, missing reviews, the latest checkpoint), not from memory.
 
 A run another session left behind (its target is an older revision, or `phase status` shows its open attempts `unclaimed` or `stalled`, and it has no accepted reviews or no checkpoint) is not yours to finish silently or to leave behind silently. Tell the user which run it is and what it targets, and offer to resume it or to abandon it. Abandon only when the user says so, in their words; it asks them to confirm, ends the run without a checkpoint and closes its open attempts (a Build run's worktree and branch are kept):
 
