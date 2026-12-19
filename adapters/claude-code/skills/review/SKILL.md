@@ -140,7 +140,7 @@ When `review_notes` is present, show each change of severity or non-waivable sta
 
 ## 6. The user's choices
 
-Dispositions and decisions belong to the user. Record only what they say, and record one answer in **one** `dispose` call, however many findings it covers: the user confirms each call, so a call per finding makes them confirm the same answer again and again. Never loop over findings.
+Dispositions and decisions belong to the user. Record only what they say, and record one answer in **one** `dispose` call, however many findings it covers: the user confirms each call, so a call per finding makes them confirm the same answer again and again. Never loop over findings. Always pass the dispositions in a file with `--file <path>`, never on stdin: the confirmation quotes the file, so the user sees what they confirm, and the hook refuses a `dispose` read from stdin.
 
 When the answer gives every finding it covers the same disposition ("fix them all", "defer these two"), write that disposition once, for example `{"fix_required": {"owner": "<user>"}}`, to `.culmination/local/results/disposition.json`, then name the findings, or pass `--all` for every finding that is still open:
 
