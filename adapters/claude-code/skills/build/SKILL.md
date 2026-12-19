@@ -37,7 +37,7 @@ When Shape returns `next.product_build` or the accepted Shape run has a `product
 
 Use the task's `guidance` to revisit outstanding technical questions and source findings. For a recurring failure, add `--alternative` and `--affected` to `phase investigate` when there is a competing explanation and a recorded comparison. Name affected machine check IDs or exact `task/command` names from Build verification. A missing comparison means the rerun evidence is incomplete. Matching results still need human judgment about cause.
 
-Use the saved assignment path and brief handoff. When `context_preflight.read_in_parts` is true, read successive ranges in the assigned context until complete. Leave full transcripts out of the lead handoff. Present owner choices in the owning session. Use a named JSON file for dispositions. A decision with `--simulate` only previews the proposal and must never count as consent.
+Use the saved assignment path and brief handoff. When `context_preflight.read_in_parts` is true, read successive ranges in the assigned context until complete. Leave full transcripts out of the lead handoff. Present owner choices in the owning session. Use a named JSON file for dispositions.
 
 Check the task’s declared read inputs alongside its write paths and prerequisites. A change to upstream work can reopen a dependent task. Respect the current ready list even when earlier evidence exists. Preserve delivery checks from the accepted plan and its dependencies.
 

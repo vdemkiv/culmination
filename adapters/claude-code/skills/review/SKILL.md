@@ -17,7 +17,7 @@ Teammates may answer on that pull request. When a checkpoint waits and the user 
 
 ## Stateless: resume from the harness
 
-Use the saved assignment path and brief handoff. When `context_preflight.read_in_parts` is true, read successive ranges in the assigned context until complete. Leave full transcripts out of the lead handoff. Present owner choices in the owning session. Use a named JSON file for dispositions. A decision with `--simulate` only previews the proposal and must never count as consent.
+Use the saved assignment path and brief handoff. When `context_preflight.read_in_parts` is true, read successive ranges in the assigned context until complete. Leave full transcripts out of the lead handoff. Present owner choices in the owning session. Use a named JSON file for dispositions.
 
 On a fix recheck, inspect the returned stale and kept lists. Unchanged narrative sections with stable reviewer declarations can keep unaffected reviews. Inspect changed or ambiguous citations again. Specialist opinions remain advisory. A failed readiness, completion or acceptance check still needs resolution or an allowed explicit user decision.
 
@@ -99,7 +99,7 @@ When every helper has reported, check `culmination review status <run>`: `missin
 
 For a repository audit (`review_brief.purpose = repository_audit`) the decision is about the report alone. Do not offer candidate approval or automatic repairs. In a delivery review, check the linked phase and its actual obligations.
 
-- Independent specialist observations are advice, including serious ones. Explain urgent risks first. Required checks, explicit non-waivable obligations and user-requested corrections keep their own authority. A reviewer cannot waive an approved criterion. Never turn a suggestion into a mandatory fix or silently close it.
+- A specialist's finding about the change blocks until the user decides it (fix, defer or reject); one in files the change did not touch is shown and does not block. Explain urgent risks first. Required checks, explicit non-waivable obligations and user-requested corrections keep their own authority. A reviewer cannot waive an approved criterion. Never turn a suggestion into a mandatory fix or silently close it.
 - Read `candidate_blockers` and linked rows for actual gates. Keep unknowns visible. A failed check and the findings that explain it describe one conversation. Preserve every ID and author. Runs without a review brief keep their pinned rules.
 - `earlier` can include open advice, prior issues and informational items. Read the reason. Use `status --full` for every ID.
 - A decision the user made in a related run is not asked again. A finding its reviewer marked `same_as` one the user deferred or rejected in the phase before or in its review carries that decision; `status` lists it under `decided_before` with where it was decided. Show those in one line each, as already decided, and change one only if the user says so (`dispose` works on it like on any finding). `decided_before` lists only decisions from earlier runs; decisions made in this run show in each blocker line and under `current_dispositions` in `status --full`. A blocker that says `fix-required` is already decided and waits for its fix, not for the user: never report it as a missing decision.
@@ -160,7 +160,7 @@ Either every finding in the call is recorded or none is; a refusal names the one
 
 The other dispositions are `{"deferred": {"owner", "rationale", "revisit"}}` (a deferral is Build work of this feature unless `revisit` says it comes after it: "later", "follow-up", "next release", "Ship"), `{"rejected": {"owner", "counterevidence"}}`, `{"resolved": {"owner", "evidence"}}` and `{"duplicate": {"of": "<finding>"}}`.
 
-**A deferral can break a criterion.** Show each conflict in `criteria_check` beside the accepted wording. A deferral changes no criterion or proof. At design, show the user any proposed replacement for explicit approval. After design, fix the implementation or supply the missing proof. Scope changes need a new Shape.
+**A deferral can break a criterion.** Show each conflict in `criteria_check` beside the accepted wording. A deferral changes no criterion or proof. At design, show the user any proposed replacement for explicit approval. After design, fix the implementation or supply the missing proof. When the criterion's words are wrong, the user may approve a rewording in Build or Evaluate (`phase amend --criterion`, at most three per feature); never one that lowers, defers or works around the proof. Scope changes need a new Shape.
 
 Read `current_dispositions` first. A `fix_required` item has a decision and still needs a verified fix. `dispose --all` applies only to undecided findings. For corrections, recheck every carried finding in the new review. Use the first review to check the entire dependency graph and failure paths. On verification, focus on previous findings and affected callers. Report every newly discovered defect, including critical ones, and distinguish new regressions from earlier omissions.
 

@@ -44,7 +44,7 @@ For a product Shape checkpoint use only this section. Never apply the ordinary s
 
 ## Stateless: resume from the harness
 
-Use the saved assignment path and brief handoff. When `context_preflight.read_in_parts` is true, read successive ranges in the assigned context until complete. Leave full transcripts out of the lead handoff. Present owner choices in the owning session. Use a named JSON file for dispositions. A decision with `--simulate` only previews the proposal and must never count as consent.
+Use the saved assignment path and brief handoff. When `context_preflight.read_in_parts` is true, read successive ranges in the assigned context until complete. Leave full transcripts out of the lead handoff. Present owner choices in the owning session. Use a named JSON file for dispositions.
 
 Preserve the accepted plan, delivery checks and human decisions through handoff. A preview cannot authorize shipping.
 
@@ -169,4 +169,4 @@ Never treat your own judgment or a passing checklist as the user's decision, and
 
 ## Retrospective
 
-At the end of the work use `culmination phase retro <run>` for a private summary of actual outcomes, remaining questions and follow-ups. With the user's direction record an owned follow-up using `culmination phase feedback <run> lesson --owner "<owner>" --note "<lesson or action>"`. This adds no approval step and never resolves an obligation.
+With the user's direction record an owned follow-up using `culmination phase feedback <run> lesson --owner "<owner>" --note "<lesson or action>"`. This adds no approval step and never resolves an obligation.
