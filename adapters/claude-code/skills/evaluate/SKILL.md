@@ -111,10 +111,10 @@ Run `culmination impact --base <before-build> --target <candidate>` where both c
 
 Use `caller_review` to check the original graph, baseline-to-candidate change and previous gaps together. Enumerate all callers before grading, including unchanged consumers. Report all missing checks in one correction. Distinguish browser execution from simulation. Reopen results when their candidate or obligation changed.
 
-Shape mapped what the feature can break: the code dependencies in `requirements.md` and `## Dependency graph` in `design.md`. Evaluate proves the candidate kept to that map, on the other side of the same picture: rows E-DOD-8 (every caller the graph says the change touches still works, by a recorded run; new code's contracts match at both ends) and E-DOD-9 (nothing the graph left out was changed or broken: the diff from `evaluate.before_build`, each changed item's callers searched in the candidate). Hand those two rows to one helper of their own, after the regression run so it can cite the suite:
+Shape mapped what the feature can break: the code dependencies in `requirements.md` and `## Dependency graph` in `design.md`. Evaluate proves the candidate kept to that map, on the other side of the same picture: rows E-DOD-8 (every caller the graph says the change touches still works, by a recorded run; new code's contracts match at both ends) and E-DOD-9 (nothing the graph left out was changed or broken: the diff from `evaluate.before_build`, each changed item's callers searched in the candidate), and E-DOD-10 (the feature's `## Non-functional` requirements and those of every project baseline entry whose files the change touched still hold, from `culmination baseline --revision <candidate> --path <file>`). Hand those three rows to one helper of their own, after the regression run so it can cite the suite:
 
 ```bash
-culmination phase assign <run> evaluate-dod --reviewer impact-helper --rows 8,9 --brief
+culmination phase assign <run> evaluate-dod --reviewer impact-helper --rows 8,9,10 --brief
 ```
 
 Start it as in step 3. Each finding it reports cites a file the candidate changed, so it blocks until the user decides; a miss routes to Build (add the check, fix the caller) or to Shape (the graph was wrong). Fill the other `evaluate-dod` rows yourself in step 7, assigned as `--rows 1,2,3,4,5,6,7`.
@@ -125,7 +125,7 @@ Start it as in step 3. Each finding it reports cites a file the candidate change
 
 ## 7. Done and the checkpoint
 
-Apply the rest of the `evaluate-dod` checklist as in step 2, assigning `culmination phase assign <run> evaluate-dod --reviewer evaluate --rows 1,2,3,4,5,6,7` (rows 8 and 9 come from the impact helper of step 5b). Then `culmination phase publish <run>` and show the checkpoint: each criterion with its outcome, evidence kind and correction, the regression runs, the contradictions and any unmet rows.
+Apply the rest of the `evaluate-dod` checklist as in step 2, assigning `culmination phase assign <run> evaluate-dod --reviewer evaluate --rows 1,2,3,4,5,6,7` (rows 8, 9 and 10 come from the impact helper of step 5b). Then `culmination phase publish <run>` and show the checkpoint: each criterion with its outcome, evidence kind and correction, the regression runs, the contradictions and any unmet rows.
 
 Show the evidence score with it (`evidence` in the checkpoint, or in `culmination phase status <run> --full`): one number from 0 to 100 for this commit, with what each part earned and why (criteria by the kind of their proof, the Engineering review's rows and its findings about the change, the regression checks) and what would raise it (`raise`). Report it as the harness gives it and never work one out yourself. It says how strongly the candidate was proven, not how good the code is; it blocks nothing and decides nothing, and blockers are what they were. A candidate accepted on reading alone scores low even when every row passes: say so plainly, so the user can decide whether to merge on that proof.
 
