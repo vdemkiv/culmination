@@ -229,17 +229,19 @@ esac
 # Which models, asked once: only for a project that has not chosen yet, with
 # a terminal to answer on. CULMINATION_MODELS answers it. Without an answer a
 # new project gets balanced, and a project that chose keeps its choice.
-# Figures: one full run (Shape, Build, Evaluate) of a mid-size feature,
-# measured on 2 December 2026, at list prices.
+# Figures: one full run (Shape, Build, Evaluate) of a mid-size feature
+# (Healthchecks maintenance windows), measured on 22 December 2026 at list
+# prices. Opus stopped in Build at $145, so its figure is a floor; Haiku's
+# is from its 6 December chain (alpha.17).
 models_flag=
 case ${CULMINATION_MODELS:-} in
   balanced | thorough | budget | careful-design | session) models_flag="--models $CULMINATION_MODELS" ;;
   "")
     if [ -n "$ask" ] && ! grep -q '"models"' .culmination/config.json 2>/dev/null; then
-      say "Which models should Culmination use? (one full run of a mid-size feature, measured 2 Dec 2026)"
-      say "  1. Balanced   Sonnet 5.5   about \$12 to \$16   [default]"
-      say "  2. Thorough   Opus 5.5     about \$53 to \$58"
-      say "  3. Budget     Haiku 5.5    about \$7, slower, needs more of your help"
+      say "Which models should Culmination use? (one full run of a mid-size feature, measured December 2026)"
+      say "  1. Balanced   Sonnet 5.6   about \$60   [default]"
+      say "  2. Thorough   Opus 5.6     \$150 or more"
+      say "  3. Budget     Haiku 5.5    about \$13, slower, needs more of your help"
       say "  4. Keep whatever my session uses"
       printf 'Choice [1]: '
       answer=
