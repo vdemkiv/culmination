@@ -141,7 +141,7 @@ culmination phase decide <run> <checkpoint> <choice> --by <user> --note "<their 
 
 Never fix the code, never retarget the run, and never treat your own judgment or a passing checklist as the user's decision.
 
-**When `decide` answers with `handoff`, this phase is done.** Go on to Ship without asking the user to do anything, unless they asked to stop after Evaluate: on Claude Code start a new `culmination:phase-agent` with the handoff's `brief` (the user's request filled in), so Ship starts in a fresh context; on Codex continue here with the ship skill, starting with the handoff's `command`. Carry nothing of Evaluate into it but the checkpoint.
+**When `decide` answers with `handoff`, this phase is done.** Go on to Ship without asking the user to do anything, unless they asked to stop after Evaluate: on Claude Code start a new `culmination:phase-agent` with the handoff's `brief` (the user's request filled in), so Ship starts in a fresh context; on Codex continue here with the ship skill, starting with the handoff's `command`. Carry nothing of Evaluate into it but the checkpoint. When `decide` answers with `next.to_user` instead, delivery stops at Evaluate: tell the user exactly that, and never merge, cherry-pick or apply the accepted change to the project's checkout yourself. If Ship refuses to start, do the same.
 
 An open finding at this checkpoint that the user wants fixed (one the dependency-graph check, a checklist or a linked review found, also when every criterion passed) is marked fix-required with `dispose` before they accept the report: the correction Build then fixes it in the task whose paths it cites.
 

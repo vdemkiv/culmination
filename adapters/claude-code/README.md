@@ -104,8 +104,8 @@ It needs Claude Code, git and curl; everything it fetches is public, so no GitHu
   "permissions": {
     "allow": [
       "Bash(culmination:*)",
-      "Write(.culmination/local/results/**)",
       "Edit(.culmination/local/results/**)",
+      "Edit(.culmination/features/**)",
       "Bash(git status:*)", "Bash(git log:*)", "Bash(git diff:*)", "Bash(git show:*)",
       "Bash(git rev-parse:*)", "Bash(git ls-files:*)",
       "Bash(cat:*)", "Bash(head:*)", "Bash(sed -n:*)", "Bash(rg:*)", "Bash(grep:*)", "Bash(ls:*)", "Bash(wc:*)"
@@ -114,7 +114,10 @@ It needs Claude Code, git and curl; everything it fetches is public, so no GitHu
 }
 ```
 
-Claude Code's own check of combined `cd … && git …` commands still asks whatever the rules say; a lead that runs `git -C <dir> …` instead is not asked. Checkpoints arrive as chat text, and T3 may show the thread as completed while it waits for your answer.
+An `Edit` rule covers the Write tool too (Claude Code matches no `Write(...)` rule). `.culmination/features/**` is where Shape writes requirements.md, design.md and plan.md; outside a run's own paths Culmination's hooks still refuse those writes. Two kinds of read still ask, and no rule above removes them (93 asks in the beta.18 test, 67 of them these):
+
+- `git -C <dir> …`, which runs git on the run's worktree: a rule matches the words before its first `*`, so a read-only rule for it would have to be `"Bash(git -C *)"`, which allows every git command written that way, `push` included. Add it only if you accept that; while a run is active, Culmination's hooks still refuse anything but reads.
+- `cd <dir> && git …`: Claude Code asks for git after a `cd` into another folder whatever the rules say. Checkpoints arrive as chat text, and T3 may show the thread as completed while it waits for your answer.
 
 **How the binary arrives.** The plugin's SessionStart hook adds its `launcher/` folder to the Bash tool's PATH (through `CLAUDE_ENV_FILE`), so a session opened after the plugin was installed finds `culmination`. The folder is not named `bin/`, which Claude Code would add by itself, because claude.ai and the desktop app's Plugins page refuse a plugin with a top-level `bin/`. `launcher/culmination` is a launcher: it runs the release build matching the plugin's version, fetching `culmination-<version>-<target>.tar.gz` from release `v<version>` of the public repository with curl on first use and checking its SHA-256 (`CULMINATION_DOWNLOAD_URL` names another place that holds `<tag>/<asset>`). The bundle holds the binary with `lenses/`, `definitions/` and `checklists/`, which the binary finds beside itself. `~/.culmination/bin/culmination` links to the build the installer last installed, so the progress mod and Codex, which run outside the Bash tool's PATH, find it; the launcher makes that link only when there is none, so a project whose plugin is an older version never moves it back. Builds exist for macOS (Apple silicon and Intel) and Linux (x86_64 and arm64). The hook wrapper runs the build a project recorded in `.culmination/local/binary.json`, else `culmination` on PATH, else this launcher. `CULMINATION_BIN` overrides both, for a development build.
 
