@@ -97,7 +97,24 @@ It needs Claude Code, git and curl; everything it fetches is public, so no GitHu
 
 **Teammates.** Commit `.claude/settings.json` and `.culmination/`. A teammate who opens the project in Claude Code and trusts the folder is offered the marketplace and the plugin; the plugin's first `culmination` command fetches the build. They need nothing else, or they can run the same one command.
 
-**T3 Code and other hosts built on the Agent SDK.** Such a host starts Claude Code without its terminal, and then only installed plugins load: one the project's settings enable but nobody installed is not offered, so neither the skills nor the hooks run. The installer installs it for the project; after a bare `culmination setup`, its warnings say when it is missing (`claude plugin install culmination@culmination --scope project`), and when TaskPlane 1 is on in your own settings, whose hooks such a host can still run (`claude plugin disable taskplane@taskplane-marketplace --scope user`). Each choice still needs your typed yes in the thread: a message T3 sends through its own tools says it did not come from you, so it confirms nothing. T3 runs Claude Code in its default permission mode, so commands ask one by one; allowing `Bash(culmination:*)` in your own `.claude/settings.local.json` stops the asks for Culmination's commands (its hooks still hold every choice for you), while Claude Code's own check of combined `cd … && git …` commands still asks. Checkpoints arrive as chat text, and T3 may show the thread as completed while it waits for your answer.
+**T3 Code and other hosts built on the Agent SDK.** Such a host starts Claude Code without its terminal, and then only installed plugins load: one the project's settings enable but nobody installed is not offered, so neither the skills nor the hooks run. The installer installs it for the project; after a bare `culmination setup`, its warnings say when it is missing (`claude plugin install culmination@culmination --scope project`), and when TaskPlane 1 is on in your own settings, whose hooks such a host can still run (`claude plugin disable taskplane@taskplane-marketplace --scope user`). Each choice still needs your typed yes in the thread: a message T3 sends through its own tools says it did not come from you, so it confirms nothing. T3 runs Claude Code in its default permission mode, so commands ask one by one (72 asks for one Shape in the beta.16 test). Your own `.claude/settings.local.json` can allow what a run does all the time; Culmination's hooks still hold every choice for you, and still refuse writes outside a run's paths:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Bash(culmination:*)",
+      "Write(.culmination/local/results/**)",
+      "Edit(.culmination/local/results/**)",
+      "Bash(git status:*)", "Bash(git log:*)", "Bash(git diff:*)", "Bash(git show:*)",
+      "Bash(git rev-parse:*)", "Bash(git ls-files:*)",
+      "Bash(cat:*)", "Bash(head:*)", "Bash(sed -n:*)", "Bash(rg:*)", "Bash(grep:*)", "Bash(ls:*)", "Bash(wc:*)"
+    ]
+  }
+}
+```
+
+Claude Code's own check of combined `cd … && git …` commands still asks whatever the rules say; a lead that runs `git -C <dir> …` instead is not asked. Checkpoints arrive as chat text, and T3 may show the thread as completed while it waits for your answer.
 
 **How the binary arrives.** The plugin's SessionStart hook adds its `launcher/` folder to the Bash tool's PATH (through `CLAUDE_ENV_FILE`), so a session opened after the plugin was installed finds `culmination`. The folder is not named `bin/`, which Claude Code would add by itself, because claude.ai and the desktop app's Plugins page refuse a plugin with a top-level `bin/`. `launcher/culmination` is a launcher: it runs the release build matching the plugin's version, fetching `culmination-<version>-<target>.tar.gz` from release `v<version>` of the public repository with curl on first use and checking its SHA-256 (`CULMINATION_DOWNLOAD_URL` names another place that holds `<tag>/<asset>`). The bundle holds the binary with `lenses/`, `definitions/` and `checklists/`, which the binary finds beside itself. `~/.culmination/bin/culmination` links to the build the installer last installed, so the progress mod and Codex, which run outside the Bash tool's PATH, find it; the launcher makes that link only when there is none, so a project whose plugin is an older version never moves it back. Builds exist for macOS (Apple silicon and Intel) and Linux (x86_64 and arm64). The hook wrapper runs the build a project recorded in `.culmination/local/binary.json`, else `culmination` on PATH, else this launcher. `CULMINATION_BIN` overrides both, for a development build.
 
