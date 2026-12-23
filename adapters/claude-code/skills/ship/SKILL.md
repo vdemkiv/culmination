@@ -151,7 +151,7 @@ culmination phase decide <run> <checkpoint> <choice> --by <user> --note "<their 
 culmination phase merge <run>
 ```
 
-It reads the pull request once more and merges it at exactly the candidate; GitHub refuses the merge if anything was pushed since. It is refused without the user's go-ahead, and when the pull request no longer passes: then tell the user what changed, run `gate`, and present a new checkpoint. If someone merged it by hand in the meantime, at the candidate, the harness records that instead (`already: true`).
+It reads the pull request once more and merges it at exactly the candidate; GitHub refuses the merge if anything was pushed since. It is refused without the user's go-ahead, and when the pull request no longer passes: then tell the user what changed, run `gate`, and present a new checkpoint. If someone merged it by hand in the meantime, at the candidate, the harness records that instead (`already: true`). Give the user its `checkout` text as it stands: it is how they bring the merge into their own checkout, where git otherwise refuses over the feature's untracked documents. Never run those commands yourself.
 
 ## 7. Deploy
 

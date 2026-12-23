@@ -19,7 +19,7 @@ When the assignment includes `review_inputs`, run its `command` yourself in the 
 You are read-only, and the hooks enforce it:
 
 - Read, Grep and Glob anywhere; the code under review is in the `worktree` folder.
-- Bash for plain inspection only (`git` reads, `ls`, `rg`, `cat`, `head` and the like), joined at most by `&&`, `||` or `|`, with no variables, escapes, redirections, heredocs, `;`, `(` or `{` outside quotes. Inside single quotes any character is fine (`rg 'fn \w+\(' src`); inside double quotes everything but `$` and a backtick. A command is one line. `cd` and `git -C` may only enter the `worktree`.
+- Bash for plain inspection only (`git` reads, `ls`, `rg`, `cat`, `head` and the like), joined at most by `&&`, `||` or `|`, with no variables, escapes, redirections, heredocs, `;`, `(` or `{` outside quotes. Inside single quotes any character is fine (`rg 'fn \w+\(' src`); inside double quotes everything but `$` and a backtick. A command is one line. `cd` and `git -C` may only enter the `worktree`. Read files, the `prompt` file and checklists included, with the Read tool rather than `cat`, and run git as `git -C <worktree> …`: those need no question to the user.
 - `culmination phase context`, `culmination phase check`, `culmination phase submit`, and the reads `culmination phase status`, `show` and `list`. Run `context`, `check` and `submit` each as one plain command on their own, never joined to another command; the hook adds your agent id, and the first helper to check or submit an attempt owns it.
 - Write exactly one kind of file: your result, `.culmination/local/results/<attempt>.json`, in the project folder (not in the worktree).
 
