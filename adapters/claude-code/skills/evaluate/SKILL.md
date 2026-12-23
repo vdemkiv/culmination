@@ -147,7 +147,7 @@ An open finding at this checkpoint that the user wants fixed (one the dependency
 
 After **accept-report**, a feature with an unproven criterion or a fix-required finding is not done. The decision's output says what follows under `next`:
 
-- `next.correct`: start that correction Build at once (its `command`; the build skill, "Correcting an evaluated candidate"), without waiting to be asked, and tell the user in one sentence. When the user accepts it, Evaluate again from its accepted checkpoint, which checks the same plan's criteria on the new candidate. Repeat until every criterion passes.
+- `next.correct`: start that correction Build at once (its `command`; the build skill, "Correcting an evaluated candidate"), without waiting to be asked, and tell the user in one sentence. Start it even when another item's step is a new Shape: that item goes to the user, and a `correction_build` item is never moved into a Shape's plan. A non-functional problem (a flaky or slow test, a time limit, load or parallel runs, a missing tool, interpreter or engine) never goes back to Shape: it is fixed in a correction Build, or decided by the user. When the user accepts it, Evaluate again from its accepted checkpoint, which checks the same plan's criteria on the new candidate. Repeat until every criterion passes.
 - `next.to_user`: the correction rounds (two, like review rounds) are used up. Show the user what is still unproven and why, and ask whether to correct again, change the criteria, or stop.
 - `next.shape` (`next.user` on current runs, with every item whose step is not a correction Build): those need the user's answer, such as a new Shape when the criterion or the design is wrong. Show them which items and why.
 
