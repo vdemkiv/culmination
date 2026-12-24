@@ -109,7 +109,16 @@ command -v curl >/dev/null 2>&1 || die "curl is needed to fetch Culmination; ins
 say "Setting up Culmination in $root"
 
 setup_flags=
-if [ -n "$use_claude" ]; then
+# Culmination synced from the claude.ai account (a Claude Project thread, the
+# desktop app): a project copy would take precedence over it, and in a
+# session already open neither would run. Only the build is installed then.
+account_plugin=
+for d in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/synced/*/culmination; do
+  [ -f "$d/.claude-plugin/plugin.json" ] && account_plugin=$d
+done
+if [ -n "$use_claude" ] && [ -n "$account_plugin" ]; then
+  say "  Culmination comes from your claude.ai account here; the project's own plugin is left off"
+elif [ -n "$use_claude" ]; then
   # An install from before the rename: its two plugins leave this project,
   # or their hooks would run beside the new ones. Its marketplace goes too
   # when it is this repository's, where it no longer has a plugin to offer; a

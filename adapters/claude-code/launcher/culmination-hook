@@ -26,9 +26,15 @@ payload=$(cat)
 # folder is not named bin/, which Claude Code would add itself, because a
 # plugin with a top-level bin/ cannot be added from claude.ai or the desktop
 # app's Plugins page. It goes last, so a `culmination` already on PATH wins.
-if [ "$event" = "session-start" ] && [ -z "$host" ] && [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+# Any event that is given an env file writes it, once: a plugin that
+# arrives in a session already open (a Claude Project thread, after the
+# account plugin syncs) never saw that session's SessionStart, so
+# `culmination` was not on PATH there (beta.22 Project thread).
+if [ -z "$host" ] && [ -n "${CLAUDE_ENV_FILE:-}" ]; then
   here=$(cd "$(dirname "$0")" && pwd) &&
-    printf 'export PATH="$PATH:%s"\n' "$here" >>"$CLAUDE_ENV_FILE" 2>/dev/null
+    line="export PATH=\"\$PATH:$here\"" &&
+    { grep -qxF "$line" "$CLAUDE_ENV_FILE" 2>/dev/null ||
+      printf '%s\n' "$line" >>"$CLAUDE_ENV_FILE" 2>/dev/null; }
 fi
 # The host process running this hook: in Claude Code it keeps a session's runs across /clear.
 CULMINATION_HOST_PID=${CLAUDE_PID:-$PPID}
