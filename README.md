@@ -62,6 +62,11 @@ Set a variable on the `sh` side of the pipe: `curl ... | CULMINATION_NO_TOOLS=1 
 
 In Claude Code the phases are `/culmination:shape`, `/culmination:build`, `/culmination:evaluate`, `/culmination:review` and `/culmination:ship`, or just ask in your own words. See [the Claude Code plugin](adapters/claude-code/README.md) for the hooks and the rules of a run, and [Codex](adapters/codex/README.md) for what differs there.
 
+## What Culmination records
+
+- `.culmination/features/` holds each feature's run records, meant to be committed: your requests, the requirements, the decisions and the notes you give with them, word for word. With sharing on, the same words go into the feature's pull request. Leave out names or private details you would not commit.
+- `.culmination/local/` is never committed. Its `host.sqlite3` keeps, for the sessions that ran a phase, a digest of your latest prompts (never the words), the reasons a command was refused, subagent ids and where the host keeps each session's transcript. Nothing prunes it: delete the file whenever no run is active, and nothing a later run needs is lost.
+
 ## Problems and questions
 
 Open an [issue](https://github.com/vdemkiv/culmination/issues).

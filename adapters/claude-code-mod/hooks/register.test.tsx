@@ -200,6 +200,21 @@ test('a failed poll hides only the stale decision prompt', async ($, on) => {
   await after.unmount()
 })
 
+test('a failed list hides every stale decision prompt', async ($, on) => {
+  let broken = false
+  const ui = await paneWith($, on, argv => {
+    if (argv.includes('list')) return broken ? res(101, '', 'boom') : res(0, JSON.stringify(LIST))
+    return res(0, JSON.stringify(STATUS))
+  })
+  expect((await ui.findAll({ type: 'Text', text: /Waiting on you/ })).length).toBe(1)
+  broken = true
+  await ui.unmount()
+  await $.session.start({ cwd: '/p', surface: 'terminal', isInteractive: true })
+  const after = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await after.findAll({ type: 'Text', text: /Waiting on you/ })).length).toBe(0)
+  await after.unmount()
+})
+
 test('open attempts nobody holds are not shown as in progress', async ($, on) => {
   const one = { ok: true, runs: [{ run: 'run-1', phase: 'engineering', outcome: 'active' }, { run: 'run-0', phase: 'engineering', outcome: 'abandoned' }] }
   const st = {

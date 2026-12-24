@@ -214,6 +214,8 @@ case ${CULMINATION_SHARING:-} in
       if [ -n "$ask" ]; then
         say "Private: progress stays on this machine. Shared: each feature gets a branch and a draft"
         say "pull request that Culmination keeps up to date for your team (needs gh, signed in)."
+        say "Either way your requests and decision notes are kept word for word in .culmination/features;"
+        say "shared also puts them in the pull request."
         printf 'Share this project'"'"'s progress through pull requests? [y/N] '
         answer=
         read -r answer <"$ask" || answer=

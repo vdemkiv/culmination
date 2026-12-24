@@ -50,7 +50,11 @@ state_dir() {
 
 # The payload's cwd decides which project this call is in. Only a payload
 # without one falls back to the host's project folder, then this process's.
-cwd=$(printf '%s' "$payload" | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+# A tool's own input may hold a "cwd" too, so every one is a candidate and
+# the first that is in a Culmination project wins: a tool argument cannot
+# move the call out of a governed project (self-review SECURITY-3, where the
+# greedy match took the tool's cwd and the wrapper ran no checks).
+cwd=$(printf '%s' "$payload" | grep -o '"cwd"[[:space:]]*:[[:space:]]*"[^"]*"' | sed 's/^"cwd"[[:space:]]*:[[:space:]]*"\(.*\)"$/\1/')
 if [ -n "$cwd" ]; then
   candidates=$cwd
 else

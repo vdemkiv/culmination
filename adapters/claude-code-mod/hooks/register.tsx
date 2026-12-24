@@ -189,7 +189,14 @@ async function refresh($: EngineInterface, cwd: string): Promise<void> {
   let next: Snapshot
   const listed = await call($, cwd, 'phase', 'list')
   if (!listed.ok) {
-    next = { at: before.at, runs: before.runs, note: listed.note }
+    // Nothing is known about any run now: none may still say a checkpoint
+    // waits on the user, as one run's failed status already does
+    // (self-review FRONTEND-1).
+    next = {
+      at: before.at,
+      runs: before.runs.map(v => ({ ...v, waitingCheckpoint: null, error: listed.note })),
+      note: listed.note,
+    }
   } else {
     const runs: RunView[] = []
     for (const r of list(listed.json.runs)) {
