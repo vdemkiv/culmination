@@ -1,0 +1,55 @@
+#!/bin/sh
+# culmination-docker: start the Culmination image in the current folder,
+# signed in from a token file kept on this machine only.
+#
+#   culmination-docker --init      once: paste the token `claude setup-token` printed
+#   culmination-docker [command]   each run (default: claude)
+#
+# The file (default ~/.culmination/docker.env, or $CULMINATION_DOCKER_ENV) is
+# readable by you alone and lives outside every project, so it can't be
+# committed or copied into an image. It reaches the container only as its
+# environment (`docker run --env-file`), never as a file, a build argument or
+# an image layer.
+set -eu
+
+env_file=${CULMINATION_DOCKER_ENV:-"$HOME/.culmination/docker.env"}
+image=${CULMINATION_IMAGE:-ghcr.io/vdemkiv/culmination:latest}
+
+fail() { echo "culmination-docker: $*" >&2; exit 1; }
+
+inside_project() {
+  case "$1" in "$PWD"/*) return 0 ;; esac
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  case "$1" in "$top"/*) return 0 ;; esac
+  return 1
+}
+
+if [ "${1:-}" = "--init" ]; then
+  [ -e "$env_file" ] && fail "$env_file already exists; edit it, or delete it and run --init again"
+  inside_project "$env_file" && fail "$env_file is inside this project; keep it outside every repository"
+  umask 077
+  mkdir -p "$(dirname "$env_file")"
+  printf 'Paste the token `claude setup-token` printed (it is not shown): ' >&2
+  stty -echo 2>/dev/null || true
+  IFS= read -r token || true
+  stty echo 2>/dev/null || true
+  echo >&2
+  [ -n "$token" ] || fail "no token given"
+  printf 'CLAUDE_CODE_OAUTH_TOKEN=%s\n' "$token" > "$env_file"
+  chmod 600 "$env_file"
+  echo "culmination-docker: saved to $env_file (only you can read it)" >&2
+  exit 0
+fi
+
+[ -f "$env_file" ] || fail "no $env_file yet: run \`claude setup-token\`, then \`culmination-docker --init\`"
+inside_project "$env_file" && fail "$env_file is inside this project; move it outside every repository"
+case $(ls -ln "$env_file" | cut -c5-10) in
+  ------) ;;
+  *) fail "$env_file can be read by others; run: chmod 600 $env_file" ;;
+esac
+
+[ $# -gt 0 ] || set -- claude
+terminal=
+[ -t 0 ] && [ -t 1 ] && terminal=-t
+# shellcheck disable=SC2086
+exec docker run -i $terminal --rm -v "$PWD":"$PWD" -w "$PWD" --env-file "$env_file" "$image" "$@"

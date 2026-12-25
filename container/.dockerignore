@@ -1,0 +1,4 @@
+# Nothing secret goes into the build context.
+.env
+.env.*
+*.env

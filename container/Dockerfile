@@ -13,6 +13,30 @@
 # Packages follow the base image's Ubuntu release; the last USER is root
 # because the entrypoint starts the databases, then drops to the project
 # owner; the database password in ENV is the throwaway local one.
+ARG GO_VERSION=1.27.5
+
+# The Go scanners, compiled on the build machine for the image's platform:
+# Go cross-compiles, so the arm64 image no longer builds them under
+# emulation (that alone took over an hour).
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS gotools
+ARG TARGETOS
+ARG TARGETARCH
+ARG GOSEC_VERSION=v2.31.0
+ARG GOVULNCHECK_VERSION=v1.11.0
+ARG DUPL_VERSION=v1.1.0
+# The same optional "ca" secret as below, for a build behind a TLS proxy.
+RUN --mount=type=secret,id=ca,required=false \
+    if [ -s /run/secrets/ca ]; then \
+      cat /etc/ssl/certs/ca-certificates.crt /run/secrets/ca > /tmp/ca.pem && export SSL_CERT_FILE=/tmp/ca.pem; \
+    fi \
+    && mkdir -p /out \
+    && for m in "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}" \
+                "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" \
+                "github.com/mibk/dupl@${DUPL_VERSION}"; do \
+         GOBIN= GOPATH=/tmp/gp CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go install -trimpath "$m" || exit 1; \
+       done \
+    && find /tmp/gp/bin -type f -exec cp {} /out/ \; && ls /out
+
 FROM mcr.microsoft.com/playwright:v1.66.1-noble
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -23,10 +47,13 @@ ARG PLAYWRIGHT_VERSION=1.66.1
 ARG UV_VERSION=0.14.0
 ARG ESLINT_VERSION=10.17.0
 ARG TYPESCRIPT_VERSION=7.1.2
-ARG GO_VERSION=1.27.5
+ARG GO_VERSION
 ARG TERRAFORM_VERSION=1.17.3
 ARG TERRAFORM_SHA256_AMD64=c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510
 ARG TERRAFORM_SHA256_ARM64=f776c79bfd8ab9c2ddef36a2a2c27b8b44f9cd0ab56f7e6ce1e39e5884a985db
+ARG CARGO_AUDIT_VERSION=0.23.0
+ARG CARGO_AUDIT_SHA256_AMD64=b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59
+ARG CARGO_AUDIT_SHA256_ARM64=00eff3158429b9629abe8748e971f29f99ee53d4cff54a25072cbb15167bdda8
 # The public branch or tag the installer reads Culmination from.
 ARG CULMINATION_REF=main
 
@@ -81,9 +108,11 @@ RUN umask 0000 && arch=$(uname -m) \
     && /opt/venv/bin/pip install -q --no-cache-dir "playwright==${PLAYWRIGHT_VERSION}" pytest mypy
 
 # Go, Rust and Terraform: the toolchains the Go, Rust and infrastructure
-# checks need (gosec, govulncheck, dupl and cargo-audit are installed with
-# them below). Go comes from the Go module proxy, Rust from rustup.
-RUN umask 0000 && case $(uname -m) in x86_64) a=amd64 r=x86_64 t=$TERRAFORM_SHA256_AMD64 ;; aarch64) a=arm64 r=aarch64 t=$TERRAFORM_SHA256_ARM64 ;; esac \
+# checks need. Go comes from the Go module proxy, Rust from rustup. Their
+# scanners come ready-made: cargo-audit as its released binary (checksum
+# checked), the Go ones from the gotools stage above, so the installer below
+# finds them and compiles nothing.
+RUN umask 0000 && case $(uname -m) in x86_64) a=amd64 r=x86_64 t=$TERRAFORM_SHA256_AMD64 c=$CARGO_AUDIT_SHA256_AMD64 ;; aarch64) a=arm64 r=aarch64 t=$TERRAFORM_SHA256_ARM64 c=$CARGO_AUDIT_SHA256_ARM64 ;; esac \
     && curl -fsSL -o /tmp/go.zip "https://proxy.golang.org/golang.org/toolchain/@v/v0.0.1-go${GO_VERSION}.linux-${a}.zip" \
     && mkdir -p /tmp/go && unzip -q /tmp/go.zip -d /tmp/go \
     && mv "/tmp/go/golang.org/toolchain@v0.0.1-go${GO_VERSION}.linux-${a}" /usr/local/go \
@@ -94,7 +123,15 @@ RUN umask 0000 && case $(uname -m) in x86_64) a=amd64 r=x86_64 t=$TERRAFORM_SHA2
     && rm /tmp/rustup-init && cargo --version \
     && curl -fsSL -o /tmp/tf.zip "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_${a}.zip" \
     && echo "$t  /tmp/tf.zip" | sha256sum -c - \
-    && unzip -q /tmp/tf.zip terraform -d /usr/local/bin && rm /tmp/tf.zip && terraform version
+    && unzip -q /tmp/tf.zip terraform -d /usr/local/bin && rm /tmp/tf.zip && terraform version \
+    && n="cargo-audit-${r}-unknown-linux-gnu-v${CARGO_AUDIT_VERSION}" \
+    && curl -fsSL -o /tmp/ca.tgz "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${CARGO_AUDIT_VERSION}/${n}.tgz" \
+    && echo "$c  /tmp/ca.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/ca.tgz -C /tmp "${n}/cargo-audit" && install -m 0755 "/tmp/${n}/cargo-audit" /opt/cargo/bin/cargo-audit \
+    && rm -rf /tmp/ca.tgz "/tmp/${n}" && cargo audit --version
+
+COPY --from=gotools --chmod=0755 /out/ /opt/gopath/bin/
+RUN command -v gosec govulncheck dupl
 
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/culmination-container
 COPY --chmod=0755 deps.sh /usr/local/bin/culmination-deps

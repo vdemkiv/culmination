@@ -44,30 +44,42 @@ docker build -t ghcr.io/vdemkiv/culmination:latest https://github.com/vdemkiv/cu
 ## Sign in once
 
 The container cannot read your Mac's keychain. Make a long-lived token on
-the Mac and pass it in:
+the Mac once, and keep it in a file only you can read, outside every project:
 
 ```sh
+curl -fsSLo ~/.local/bin/culmination-docker https://raw.githubusercontent.com/vdemkiv/culmination/main/container/culmination-docker
+chmod +x ~/.local/bin/culmination-docker
 claude setup-token                       # opens the browser once; prints the token
-export CLAUDE_CODE_OAUTH_TOKEN=<token>   # or ANTHROPIC_API_KEY for API billing
+culmination-docker --init                # paste it; saved to ~/.culmination/docker.env, mode 600
 ```
 
-The token goes in only when a container starts (`-e`), never into an image:
-the image holds no token, and its build takes none. Never pass one with
-`--build-arg`, `ENV` or `COPY` in a Dockerfile built from this image, and
-never `docker commit` or push a container that has run: a sign-in made inside
-it (`/login`) is stored in that container's files.
+`CULMINATION_DOCKER_ENV` names another file. It holds `NAME=value` lines,
+so the same file can carry `ANTHROPIC_API_KEY` (API billing) and your Git
+identity (`GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`,
+`GIT_COMMITTER_EMAIL`). `culmination-docker` refuses a file that others can
+read or that sits inside the project.
+
+The token goes in only when a container starts (`--env-file`), never into
+an image: the image holds no token, and its build takes none. Never pass
+one with `--build-arg`, `ENV` or `COPY` in a Dockerfile built from this
+image, and never `docker commit` or push a container that has run: a
+sign-in made inside it (`/login`) is stored in that container's files.
 
 ## Run
 
-Start it in the project folder, mounted at the same path so paths in
-`.culmination/` stay true on both sides:
+In the project folder:
 
 ```sh
 cd ~/code/my-project
+culmination-docker                       # Claude Code; or culmination-docker bash
+```
+
+It mounts the folder at the same path, so paths in `.culmination/` stay
+true on both sides. Without the script, the same run is:
+
+```sh
 docker run -it --rm -v "$PWD":"$PWD" -w "$PWD" \
-  -e CLAUDE_CODE_OAUTH_TOKEN \
-  -e GIT_AUTHOR_NAME="Your Name" -e GIT_AUTHOR_EMAIL=you@example.com \
-  -e GIT_COMMITTER_NAME="Your Name" -e GIT_COMMITTER_EMAIL=you@example.com \
+  --env-file ~/.culmination/docker.env \
   ghcr.io/vdemkiv/culmination:latest claude
 ```
 
