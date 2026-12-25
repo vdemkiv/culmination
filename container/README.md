@@ -4,9 +4,11 @@ One image with everything a Culmination run needs, so nothing but a container
 engine is installed on your machine:
 
 - Claude Code and Codex, with the culmination plugin and build;
-- every scanner a lens check runs (`culmination tools`);
-- Python 3.13 (`python`, `pip` and the project's tools are one virtual
-  environment), Node, Git;
+- every scanner a lens check runs, 17 of 17 (`culmination tools`), so a run
+  never stops to install one;
+- the toolchains the checks need: Python 3.13 (`python`, `pip` and the
+  project's tools are one virtual environment, with pytest and mypy), Node
+  with eslint and tsc, Go, Rust with cargo, Terraform, Git;
 - Playwright with Chromium, Firefox and WebKit, for Python and Node;
 - PostgreSQL and MySQL, started with the container, so Evaluate can prove a
   database or a browser criterion by running it.
@@ -48,6 +50,12 @@ the Mac and pass it in:
 claude setup-token                       # opens the browser once; prints the token
 export CLAUDE_CODE_OAUTH_TOKEN=<token>   # or ANTHROPIC_API_KEY for API billing
 ```
+
+The token goes in only when a container starts (`-e`), never into an image:
+the image holds no token, and its build takes none. Never pass one with
+`--build-arg`, `ENV` or `COPY` in a Dockerfile built from this image, and
+never `docker commit` or push a container that has run: a sign-in made inside
+it (`/login`) is stored in that container's files.
 
 ## Run
 

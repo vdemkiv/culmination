@@ -30,9 +30,10 @@ work=$PWD
 uid=$(stat -c %u "$work")
 gid=$(stat -c %g "$work")
 if [ "$uid" != 0 ] && [ "$uid" != "$(id -u culmination)" ]; then
-  groupmod -o -g "$gid" culmination
-  usermod -o -u "$uid" -g "$gid" culmination
-  chown -R culmination:culmination /home/culmination /opt/venv /opt/python
+  # Only the ids change: what the image installed is world-writable, so
+  # nothing is re-owned (which would copy gigabytes on every start).
+  sed -i "s/^culmination:x:[0-9]*:[0-9]*:/culmination:x:$uid:$gid:/" /etc/passwd
+  sed -i "s/^culmination:x:[0-9]*:/culmination:x:$gid:/" /etc/group
 fi
 
 # PGPORT and MYSQL_TCP_PORT move the databases off their usual ports.
