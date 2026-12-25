@@ -57,6 +57,12 @@ Set a variable on the `sh` side of the pipe: `curl ... | CULMINATION_NO_TOOLS=1 
 | The prebuilt `culmination` for your machine | `~/.culmination/bin/<version>/` |
 | The project's settings and its own folder | `.claude/settings.json`, `.culmination/` |
 | The scanners the checks run (gitleaks, semgrep, shellcheck, ruff and others; `culmination tools` lists them) | Your package manager's usual place, or `~/.local/bin` |
+### Or everything in a container
+
+`ghcr.io/vdemkiv/culmination` holds Claude Code, Codex, Culmination, every
+scanner, Python 3.13, Playwright with its browsers, PostgreSQL and MySQL. It
+needs nothing else on your machine, and on a Mac no Docker Desktop
+(Colima is enough). See [container/README.md](container/README.md).
 
 ## Use it
 
