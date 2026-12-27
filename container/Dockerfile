@@ -54,8 +54,11 @@ ARG TERRAFORM_SHA256_ARM64=f776c79bfd8ab9c2ddef36a2a2c27b8b44f9cd0ab56f7e6ce1e39
 ARG CARGO_AUDIT_VERSION=0.23.0
 ARG CARGO_AUDIT_SHA256_AMD64=b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59
 ARG CARGO_AUDIT_SHA256_ARM64=00eff3158429b9629abe8748e971f29f99ee53d4cff54a25072cbb15167bdda8
-# The public branch or tag the installer reads Culmination from.
+# The public branch or tag the installer reads Culmination from. Kept in the
+# image too, so a container sets up the same release at start instead of
+# whatever main is then.
 ARG CULMINATION_REF=main
+ENV CULMINATION_REF=${CULMINATION_REF}
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
@@ -153,7 +156,11 @@ RUN umask 0000 && npm install -g --no-audit --no-fund "@anthropic-ai/claude-code
 # fetches the build into ~/.culmination/bin and installs every scanner, so a
 # run never stops to install one. Each project gets its plugin when the
 # container starts in it.
-RUN umask 0000 && git config --global user.name culmination \
+# The container runs as the project folder's owner, so the clones Claude Code
+# keeps under ~/.claude belong to another uid: Git would refuse to refresh
+# them ("dubious ownership"), quietly keeping the image's plugin.
+RUN umask 0000 && git config --global --add safe.directory '*' \
+    && git config --global user.name culmination \
     && git config --global user.email culmination@localhost \
     && git config --global init.defaultBranch main \
     && mkdir /tmp/seed && cd /tmp/seed && git init -q && git commit -q --allow-empty -m seed \

@@ -1,9 +1,12 @@
 #!/bin/sh
 # culmination-docker: start the Culmination image in the current folder,
-# signed in from a token file kept on this machine only.
+# signed in from a token file kept on this machine only, or from token
+# variables exported in this shell (CLAUDE_CODE_OAUTH_TOKEN, OPENAI_API_KEY).
 #
-#   culmination-docker --init      once: paste the token `claude setup-token` printed
-#   culmination-docker [command]   each run (default: claude)
+#   culmination-docker --init        once: paste the token `claude setup-token` printed
+#   culmination-docker --init codex  once, for Codex: paste an OpenAI API key
+#   culmination-docker [command]     each run (default: claude); `codex ...`
+#                                    sets the container up for Codex
 #
 # The file (default ~/.culmination/docker.env, or $CULMINATION_DOCKER_ENV) is
 # readable by you alone and lives outside every project, so it can't be
@@ -25,31 +28,64 @@ inside_project() {
 }
 
 if [ "${1:-}" = "--init" ]; then
-  [ -e "$env_file" ] && fail "$env_file already exists; edit it, or delete it and run --init again"
+  case ${2:-claude} in
+    claude) var=CLAUDE_CODE_OAUTH_TOKEN; ask='the token `claude setup-token` printed' ;;
+    codex) var=OPENAI_API_KEY; ask='an OpenAI API key for Codex' ;;
+    *) fail "--init takes claude or codex" ;;
+  esac
   inside_project "$env_file" && fail "$env_file is inside this project; keep it outside every repository"
+  [ -e "$env_file" ] && grep -q "^$var=" "$env_file" && fail "$env_file already holds $var; edit it, or remove that line and run --init again"
   umask 077
   mkdir -p "$(dirname "$env_file")"
-  printf 'Paste the token `claude setup-token` printed (it is not shown): ' >&2
+  printf 'Paste %s (it is not shown): ' "$ask" >&2
   stty -echo 2>/dev/null || true
   IFS= read -r token || true
   stty echo 2>/dev/null || true
   echo >&2
   [ -n "$token" ] || fail "no token given"
-  printf 'CLAUDE_CODE_OAUTH_TOKEN=%s\n' "$token" > "$env_file"
+  printf '%s=%s\n' "$var" "$token" >> "$env_file"
   chmod 600 "$env_file"
-  echo "culmination-docker: saved to $env_file (only you can read it)" >&2
+  echo "culmination-docker: saved $var to $env_file (only you can read it)" >&2
   exit 0
 fi
 
-[ -f "$env_file" ] || fail "no $env_file yet: run \`claude setup-token\`, then \`culmination-docker --init\`"
-inside_project "$env_file" && fail "$env_file is inside this project; move it outside every repository"
-case $(ls -ln "$env_file" | cut -c5-10) in
-  ------) ;;
-  *) fail "$env_file can be read by others; run: chmod 600 $env_file" ;;
-esac
+# Tokens come from the token file, from variables exported in this shell,
+# or both: CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY for Claude Code,
+# OPENAI_API_KEY or CODEX_API_KEY for Codex. An exported variable is passed
+# by name (`-e NAME`), so its value is never on a command line either.
+env_args=
+if [ -f "$env_file" ]; then
+  inside_project "$env_file" && fail "$env_file is inside this project; move it outside every repository"
+  case $(ls -ln "$env_file" | cut -c5-10) in
+    ------) ;;
+    *) fail "$env_file can be read by others; run: chmod 600 $env_file" ;;
+  esac
+  env_args="--env-file $env_file"
+  case $env_file in *" "*) fail "$env_file has a space in its path; set CULMINATION_DOCKER_ENV to a path without one" ;; esac
+fi
+for var in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY; do
+  if printenv "$var" >/dev/null 2>&1; then env_args="$env_args -e $var"; fi
+done
+# Whether a token for one host is given, in the file or the environment.
+has() {
+  for var in "$@"; do
+    printenv "$var" >/dev/null 2>&1 && return 0
+    [ -f "$env_file" ] && grep -q "^$var=" "$env_file" && return 0
+  done
+  return 1
+}
 
 [ $# -gt 0 ] || set -- claude
+# The host the container sets Culmination up for, from the command it runs.
+host=${CULMINATION_HOST:-claude}
+[ "$1" = codex ] && host=${CULMINATION_HOST:-codex}
+if [ "$host" != codex ] && ! has CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY; then
+  fail "no Claude token: export CLAUDE_CODE_OAUTH_TOKEN (from \`claude setup-token\`), or run \`culmination-docker --init\`"
+fi
+if [ "$host" != claude ] && ! has OPENAI_API_KEY CODEX_API_KEY; then
+  fail "no Codex key: export OPENAI_API_KEY, or run \`culmination-docker --init codex\`"
+fi
 terminal=
 [ -t 0 ] && [ -t 1 ] && terminal=-t
 # shellcheck disable=SC2086
-exec docker run -i $terminal --rm -v "$PWD":"$PWD" -w "$PWD" --env-file "$env_file" "$image" "$@"
+exec docker run -i $terminal --rm -v "$PWD":"$PWD" -w "$PWD" $env_args -e CULMINATION_HOST="$host" "$image" "$@"

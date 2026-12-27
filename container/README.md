@@ -53,6 +53,24 @@ claude setup-token                       # opens the browser once; prints the to
 culmination-docker --init                # paste it; saved to ~/.culmination/docker.env, mode 600
 ```
 
+For Codex, add an OpenAI API key to the same file once:
+
+```sh
+culmination-docker --init codex          # paste the key; saved as OPENAI_API_KEY
+```
+
+Or keep the tokens in environment variables instead of the file (for
+example from your password manager or a CI secret): `culmination-docker`
+passes `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and
+`CODEX_API_KEY` on by name when they are exported, so the values appear on no
+command line. File and variables can be mixed:
+
+```sh
+export CLAUDE_CODE_OAUTH_TOKEN=...       # Claude Code
+export OPENAI_API_KEY=...                # Codex
+culmination-docker                       # either host, no token file needed
+```
+
 `CULMINATION_DOCKER_ENV` names another file. It holds `NAME=value` lines,
 so the same file can carry `ANTHROPIC_API_KEY` (API billing) and your Git
 identity (`GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`,
@@ -72,7 +90,12 @@ In the project folder:
 ```sh
 cd ~/code/my-project
 culmination-docker                       # Claude Code; or culmination-docker bash
+culmination-docker codex                 # Codex: the container sets Culmination up for Codex
 ```
+
+`codex` as the command sets the container up for Codex (signed in from
+`OPENAI_API_KEY`, its sign-in kept only in that container); `CULMINATION_HOST=both`
+sets up both hosts.
 
 It mounts the folder at the same path, so paths in `.culmination/` stay
 true on both sides. Without the script, the same run is:

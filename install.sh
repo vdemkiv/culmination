@@ -161,8 +161,21 @@ elif [ -n "$use_claude" ]; then
         say "  kept your existing culmination marketplace: $(printf '%s' "$existing" | sed -E -n 's/.*"(path|repo|url)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' | head -n 1)"
         ;;
     esac
-    # Refresh it from its own source, so new plugins and versions are seen.
-    claude plugin marketplace update culmination >/dev/null 2>&1 || true
+    case $existing in
+      *"$REPO"*)
+        # Point it at this release: adding it again with the ref re-points it
+        # and clones it afresh. A refresh alone keeps an older pinned ref, and
+        # fails quietly on a clone another user owns (a container image), so
+        # the old plugin stayed loaded (beta.29 and beta.30 Docker runs loaded
+        # 2.0.0-beta.28 while setup said the new version was ready).
+        claude plugin marketplace add "$REPO#$REF" --scope project >/dev/null 2>&1 ||
+          claude plugin marketplace update culmination >/dev/null 2>&1 || true
+        ;;
+      *)
+        # Refresh it from its own source, so new plugins and versions are seen.
+        claude plugin marketplace update culmination >/dev/null 2>&1 || true
+        ;;
+    esac
   fi
 
   # Install a plugin for this project, or bring an installed one up to the
@@ -177,6 +190,18 @@ elif [ -n "$use_claude" ]; then
   }
   install_plugin culmination@culmination ||
     die "cannot install the culmination plugin; run claude plugin install culmination@culmination --scope project to see why"
+  # The plugin this project loads must be the release set up here: its
+  # skills and agents are what the models read, and they must match the build.
+  if [ -z "$setup_flags" ]; then
+    want=$(curl -fsSL --retry 2 "${CULMINATION_RAW_URL:-https://raw.githubusercontent.com/$REPO/$REF}/adapters/claude-code/.claude-plugin/plugin.json" |
+      sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+    have=$(claude plugin list --json 2>/dev/null | tr -d '\n' | tr '}' '\n' |
+      grep '"culmination@culmination"' | grep -F "\"$root\"" |
+      sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+    if [ -n "$want" ] && [ -n "$have" ] && [ "$have" != "$want" ]; then
+      die "this project loads the culmination plugin $have, not $want: its skills and agents would not match the build. Run claude plugin marketplace add $REPO#$REF --scope project and claude plugin update culmination@culmination --scope project to see why"
+    fi
+  fi
   say "  installed the culmination plugin for this project"
   # The progress pane is a convenience: without it Culmination still works.
   if install_plugin culmination-progress@culmination; then
@@ -286,11 +311,29 @@ if [ -n "$use_codex" ]; then
     "$codex" plugin marketplace remove taskplane2 >/dev/null 2>&1 || true
     say "  removed the taskplane2 plugin and marketplace (the product's earlier name) from Codex"
   fi
-  if printf '%s\n' "$codex_markets" | grep '^culmination[[:space:]]' | grep -q "$OLD_REPO"; then
-    "$codex" plugin marketplace remove culmination >/dev/null 2>&1 || true
-    codex_markets=
-    say "  moved Codex's Culmination marketplace from $OLD_REPO (private) to its public home"
-  fi
+  # Where Codex's culmination marketplace comes from, and at which ref: its
+  # list shows neither, its configuration does.
+  codex_config=${CODEX_HOME:-$HOME/.codex}/config.toml
+  codex_source=$(awk '/^\[/{in_m=($0=="[marketplaces.culmination]")} in_m && /^source *=/{print}' "$codex_config" 2>/dev/null | sed 's/^[^"]*"//; s/".*//')
+  codex_ref=$(awk '/^\[/{in_m=($0=="[marketplaces.culmination]")} in_m && /^ref *=/{print}' "$codex_config" 2>/dev/null | sed 's/^[^"]*"//; s/".*//')
+  case $codex_source in
+    *"$OLD_REPO"*)
+      "$codex" plugin marketplace remove culmination >/dev/null 2>&1 || true
+      codex_markets=
+      say "  moved Codex's Culmination marketplace from $OLD_REPO (private) to its public home"
+      ;;
+    *"$REPO"*)
+      # Pinned to another release: upgrading keeps the old ref, and Codex
+      # refuses to add the same source at a new one, so the marketplace is
+      # added again at this ref (the plugin stays enabled meanwhile). The
+      # beta.30 review found Codex still loading the beta.28 skills.
+      if [ "$codex_ref" != "$REF" ]; then
+        "$codex" plugin marketplace remove culmination >/dev/null 2>&1 || true
+        codex_markets=
+        say "  moved Codex's Culmination marketplace from ${codex_ref:-its default branch} to $REF"
+      fi
+      ;;
+  esac
   if printf '%s\n' "$codex_markets" | grep -q '^culmination[[:space:]]'; then
     # A marketplace of that name (a local checkout, say) is kept as it is.
     "$codex" plugin marketplace upgrade culmination >/dev/null 2>&1 || true
@@ -301,6 +344,16 @@ if [ -n "$use_codex" ]; then
   fi
   "$codex" plugin add culmination@culmination >/dev/null ||
     die "cannot install the culmination plugin in Codex; run codex plugin add culmination@culmination to see why"
+  # Codex must load this release's skills, not an earlier one's.
+  case $codex_source in
+    "" | *"$REPO"* | *"$OLD_REPO"*)
+      want=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$tmp/.claude-plugin/plugin.json" | head -n 1)
+      have=$("$codex" plugin list 2>/dev/null | awk '$1=="culmination@culmination"{for(i=2;i<=NF;i++) if($i ~ /^[0-9]+\.[0-9]+\.[0-9]+/){print $i; exit}}')
+      if [ -n "$want" ] && [ -n "$have" ] && [ "$have" != "$want" ]; then
+        die "Codex loads the culmination plugin $have, not $want: its skills would not match the build. Run $codex plugin marketplace remove culmination, then this again"
+      fi
+      ;;
+  esac
   say "  installed the culmination plugin in Codex"
   # Setup also trusts the plugin's hooks through Codex itself, so its first
   # session runs them without a review prompt.
@@ -325,7 +378,23 @@ if [ -n "$use_codex" ]; then
     [ -n "$found" ] ||
       codex_notes="Note: no writable folder on your PATH for the culmination command. Add $(dirname "$stable") to PATH, or link $stable into a folder that is on it."
   elif ! [ "$found" -ef "$stable" ]; then
-    codex_notes="Note: culmination on your PATH is $found, not this build ($stable). Codex runs the one on PATH; replace it or put $(dirname "$stable") first."
+    # A link an earlier install made (it points at a culmination build) is
+    # moved to this build; anything else is the user's, and only named.
+    # The beta.30 review found a Mac still running a beta.25 link.
+    target=
+    [ -L "$found" ] && target=$(readlink "$found" 2>/dev/null || true)
+    case $target in
+      */.culmination/*/culmination | */culmination-*/culmination | */.culmination/bin/culmination)
+        if [ -w "$(dirname "$found")" ] && ln -sf "$stable" "$found" 2>/dev/null; then
+          say "  pointed $found at this build (it pointed at $target)"
+        else
+          codex_notes="Note: culmination on your PATH is $found, a link to $target, not this build ($stable). Codex runs the one on PATH; point it at $stable."
+        fi
+        ;;
+      *)
+        codex_notes="Note: culmination on your PATH is $found, not this build ($stable). Codex runs the one on PATH; replace it or put $(dirname "$stable") first."
+        ;;
+    esac
   fi
 fi
 

@@ -73,10 +73,24 @@ if [ -z "${CULMINATION_SKIP_DEPS:-}" ] && [ -n "$projects" ]; then
   # shellcheck disable=SC2086 # one word per repository
   as_user culmination-deps $projects || echo "culmination-container: some dependencies did not install (above); the run can still start" >&2
 fi
+# The host the runs use: Claude Code (default), Codex, or both
+# (CULMINATION_HOST, which `culmination-docker codex` sets).
+host=${CULMINATION_HOST:-claude}
+case $host in
+  claude | codex | both) ;;
+  *) echo "culmination-container: CULMINATION_HOST is $host; use claude, codex or both" >&2; exit 1 ;;
+esac
+# Codex signs in from the API key in the environment (the token file of
+# culmination-docker). Its auth file is written in this container's home
+# only, which `docker run --rm` deletes; never into the image or the project.
+if [ "$host" != claude ] && [ -n "${OPENAI_API_KEY:-${CODEX_API_KEY:-}}" ]; then
+  as_user sh -c 'printf "%s\n" "${OPENAI_API_KEY:-$CODEX_API_KEY}" | codex login --with-api-key >/dev/null' ||
+    echo "culmination-container: codex could not sign in with the key given (above)" >&2
+fi
 if [ -z "${CULMINATION_SKIP_SETUP:-}" ]; then
   for p in $projects; do
     (cd "$p" && curl -fsSL "https://raw.githubusercontent.com/vdemkiv/culmination/${CULMINATION_REF:-main}/install.sh" |
-      as_user env CULMINATION_HOST=claude CULMINATION_NO_TOOLS=1 CULMINATION_NO_LAUNCH=1 \
+      as_user env CULMINATION_HOST="$host" CULMINATION_NO_TOOLS=1 CULMINATION_NO_LAUNCH=1 \
         CULMINATION_SHARING="${CULMINATION_SHARING:-private}" CULMINATION_MODELS="${CULMINATION_MODELS:-balanced}" sh) ||
       echo "culmination-container: Culmination setup failed in $p (above)" >&2
   done
