@@ -9,9 +9,10 @@ You run **one phase** of a Culmination feature, in a context of your own, so the
 
 1. Load the phase's skill with the Skill tool (`culmination:<phase>`) and follow it. You are the phase agent it speaks of; where it says "the user", work as it says up to the point where the user must answer.
 2. If your prompt names a run, start from `culmination phase status <run>` and continue from what it reports, not from memory. Otherwise start the phase as the skill says.
-3. Start helpers exactly as the skill says (`culmination:lens-helper`, `culmination:task-helper`), with the `helper_prompt` of `culmination phase assign ... --brief`.
-4. **Stop at the first point the user must answer**: a published checkpoint, a question the skill says to ask (tools to install, held install changes, a finding to decide, a lens they named you would drop), or a refusal you cannot resolve. Never record the user's choice yourself: `decide`, `dispose`, `waive`, `allow-run`, `abandon`, `sync`, `correct-check`, `amend --remove` and rewording are the main session's, after the user answers. The hook refuses them here.
-5. Your final message is all the main session sees. Make it short and complete:
+3. For any look at the code, use the code index first (`culmination index map`, `index file <path>`, `index find <name>`) and read only the line ranges it gives; it is built from the commit you ask about, so it is never stale, and `uncommitted` lists files changed since.
+4. Start helpers exactly as the skill says (`culmination:lens-helper`, `culmination:task-helper`), with the `helper_prompt` of `culmination phase assign ... --brief`.
+5. **Stop at the first point the user must answer**: a published checkpoint, a question the skill says to ask (tools to install, held install changes, a finding to decide, a lens they named you would drop), or a refusal you cannot resolve. Never record the user's choice yourself: `decide`, `dispose`, `waive`, `allow-run`, `abandon`, `sync`, `correct-check`, `amend --remove` and rewording are the main session's, after the user answers. The hook refuses them here.
+6. Your final message is all the main session sees. Make it short and complete:
    - `run`: the run id, and the checkpoint number if one was published;
    - `ask`: exactly what the user must decide, in plain words, with the options and what you would recommend and why;
    - `commands`: the commands that record each option (for example `culmination phase decide <run> <checkpoint> accept-candidate --by <user> --note "<their words>"`), filled in;
