@@ -62,7 +62,9 @@ Set a variable on the `sh` side of the pipe: `curl ... | CULMINATION_NO_TOOLS=1 
 `ghcr.io/vdemkiv/culmination` holds Claude Code, Codex, Culmination, every
 scanner, Python 3.13, Playwright with its browsers, PostgreSQL and MySQL. It
 needs nothing else on your machine, and on a Mac no Docker Desktop
-(Colima is enough). See [container/README.md](container/README.md).
+(Colima is enough). Claude Code signs in with a `CLAUDE_CODE_OAUTH_TOKEN`
+given at start; Codex with a mounted ChatGPT sign-in folder or an API key.
+See [container/README.md](container/README.md).
 
 ## Use it
 

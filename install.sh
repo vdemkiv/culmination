@@ -304,6 +304,21 @@ fi
 # your own configuration (~/.codex/config.toml), for all your projects.
 codex_notes=
 if [ -n "$use_codex" ]; then
+  # Containers can mount the same Codex home. Hold one lock from marketplace
+  # lookup through hook trust. The kernel releases it when fd 9 closes, even
+  # if the container stops. Keep the file so waiters lock the same inode.
+  codex_home=${CODEX_HOME:-$HOME/.codex}
+  (umask 077 && mkdir -p "$codex_home") || die "cannot create the Codex home $codex_home"
+  exec 9>>"$codex_home/.culmination-install.lock"
+  if command -v flock >/dev/null 2>&1; then
+    flock -w 300 9
+  elif command -v perl >/dev/null 2>&1; then
+    # macOS ships Perl with the same flock system call but no flock command.
+    perl -MFcntl=:flock -e 'open(my $fd, ">&=9") or die $!; alarm 300; flock($fd, LOCK_EX) or die $!'
+  else
+    die "locking the Codex home needs flock or perl"
+  fi || die "cannot lock $codex_home for the Codex plugin install; try again when other installs finish"
+
   codex_markets=$("$codex" plugin marketplace list 2>/dev/null || true)
   # An install from before the rename leaves Codex the same way.
   if printf '%s\n' "$codex_markets" | grep -q '^taskplane2[[:space:]]'; then
@@ -313,7 +328,7 @@ if [ -n "$use_codex" ]; then
   fi
   # Where Codex's culmination marketplace comes from, and at which ref: its
   # list shows neither, its configuration does.
-  codex_config=${CODEX_HOME:-$HOME/.codex}/config.toml
+  codex_config=$codex_home/config.toml
   codex_source=$(awk '/^\[/{in_m=($0=="[marketplaces.culmination]")} in_m && /^source *=/{print}' "$codex_config" 2>/dev/null | sed 's/^[^"]*"//; s/".*//')
   codex_ref=$(awk '/^\[/{in_m=($0=="[marketplaces.culmination]")} in_m && /^ref *=/{print}' "$codex_config" 2>/dev/null | sed 's/^[^"]*"//; s/".*//')
   case $codex_source in
@@ -360,6 +375,7 @@ if [ -n "$use_codex" ]; then
   # shellcheck disable=SC2086
   out=$(CULMINATION_NO_TOOLS=1 CULMINATION_REPO=$REPO "$tmp/bin/culmination" setup --host codex --codex "$codex" $sharing_flag $models_flag) ||
     die "culmination setup refused: $out"
+  exec 9>&-
   list changed "  "
   list warnings "  warning: "
   # Codex does not put a plugin's bin/ on PATH, so link the build there. The

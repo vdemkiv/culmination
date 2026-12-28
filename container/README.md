@@ -41,10 +41,24 @@ or build it here (about 10 minutes, the same image):
 docker build -t ghcr.io/vdemkiv/culmination:latest https://github.com/vdemkiv/culmination.git#main:container
 ```
 
-## Sign in once
+## Sign in
 
-The container cannot read your Mac's keychain. Make a long-lived token on
-the Mac once, and keep it in a file only you can read, outside every project:
+The container has no sign-in of its own and cannot read your Mac's
+keychain. It signs in each time it starts, from what you hand it at
+`docker run`. The image never holds a token or a sign-in, and its build
+takes none.
+
+| Host | What it needs | How it gets in |
+| --- | --- | --- |
+| Claude Code | `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`), or `ANTHROPIC_API_KEY` for API billing | an environment variable at `docker run`: from the token file (`--env-file`) or exported in your shell (`-e NAME`) |
+| Codex, signed in with ChatGPT | no variable: a Codex home folder holding `auth.json` | that folder mounted, writable, as `/home/culmination/.codex` |
+| Codex, with an API key | `OPENAI_API_KEY` or `CODEX_API_KEY` | an environment variable, like Claude's; the container signs Codex in with it at start |
+| GitHub (optional: backlog claims, closing issues) | `GH_TOKEN` (`gh auth token` prints yours) | exported in your shell only (`export GH_TOKEN=$(gh auth token)`), never saved to the token file; `gh` reads it, git pushes use `gh` as their credential helper, and dependency installs never see it |
+
+### Claude Code: a token at start
+
+Make a long-lived token on the Mac once, and keep it in a file only you can
+read, outside every project:
 
 ```sh
 curl -fsSLo ~/.local/bin/culmination-docker https://raw.githubusercontent.com/vdemkiv/culmination/main/container/culmination-docker
@@ -53,21 +67,90 @@ claude setup-token                       # opens the browser once; prints the to
 culmination-docker --init                # paste it; saved to ~/.culmination/docker.env, mode 600
 ```
 
-For Codex, add an OpenAI API key to the same file once:
+`culmination-docker` refuses to start Claude Code without
+`CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`.
+
+### Codex signed in with ChatGPT: mount a sign-in folder
+
+Codex needs no environment variable for this. It reads its sign-in from
+`auth.json` in its home folder (`~/.codex`, which is
+`/home/culmination/.codex` in the container), so you mount a folder that
+holds one. Three rules for that folder:
+
+- **Use a separate test folder, not your own `~/.codex`.** Setting up
+  Culmination for Codex in the container writes into the folder it is given
+  (`config.toml`, the plugin, hook trust), and the runs write their sessions
+  there. A separate folder keeps all of that, and your own Codex settings,
+  apart.
+- **Mount it writable.** Codex refreshes the ChatGPT token by itself and
+  writes the new one back to `auth.json`; a read-only folder stops working
+  once the token expires. Do not mount the file alone: mount the folder.
+- **Keep it like a password.** `auth.json` is your ChatGPT sign-in. Keep the
+  folder outside every project (mode 700), and never copy it into an image.
+
+Make the folder once on the Mac, signed in with ChatGPT:
+
+```sh
+mkdir -p ~/.culmination/codex-home && chmod 700 ~/.culmination/codex-home
+printf 'cli_auth_credentials_store = "file"\n' > ~/.culmination/codex-home/config.toml
+CODEX_HOME=~/.culmination/codex-home codex login          # ChatGPT sign-in in the browser
+CODEX_HOME=~/.culmination/codex-home codex login status   # "Logged in using ChatGPT"
+```
+
+The `config.toml` line makes Codex write `auth.json` into the folder rather
+than into the keychain, which the container cannot read. With no Codex on
+the Mac, sign the folder in from the container instead (a code to enter in
+the browser, where your ChatGPT account allows device sign-in):
+
+```sh
+docker run -it --rm -v ~/.culmination/codex-home:/home/culmination/.codex \
+  -w /home/culmination/.codex ghcr.io/vdemkiv/culmination:latest codex login --device-auth
+```
+
+Then start a run with the folder mounted (from the project folder):
+
+```sh
+docker run -it --rm -v "$PWD":"$PWD" -w "$PWD" \
+  -v ~/.culmination/codex-home:/home/culmination/.codex \
+  -e CULMINATION_HOST=codex \
+  ghcr.io/vdemkiv/culmination:latest codex
+```
+
+`culmination-docker` does not mount a Codex folder: `culmination-docker codex`
+asks for an API key (below), so use `docker run` as above for a ChatGPT
+sign-in. The folder must belong to the same user as the project folder (on a
+Mac with Colima both are yours), since the container works as the owner of
+the project folder. Pass no `OPENAI_API_KEY` or `CODEX_API_KEY` to a
+container with the folder mounted: with a key the container signs Codex in
+with it and overwrites the ChatGPT sign-in in `auth.json`. For
+`CULMINATION_HOST=both`, add `--env-file ~/.culmination/docker.env` for
+Claude's token.
+
+### Codex with an API key
+
+`culmination-docker` supports an OpenAI API key (API billing) instead of a
+ChatGPT sign-in. Add it to the token file once:
 
 ```sh
 culmination-docker --init codex          # paste the key; saved as OPENAI_API_KEY
+culmination-docker codex                 # signs Codex in with the key at start
 ```
 
-Or keep the tokens in environment variables instead of the file (for
-example from your password manager or a CI secret): `culmination-docker`
-passes `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and
+At start the container runs `codex login --with-api-key` with
+`OPENAI_API_KEY` (or `CODEX_API_KEY`). That sign-in lives only in that
+container's home, which `--rm` deletes: never in the image or the project.
+
+### Variables instead of the file
+
+Keep the tokens in environment variables instead of the file (for example
+from your password manager or a CI secret): `culmination-docker` passes
+`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and
 `CODEX_API_KEY` on by name when they are exported, so the values appear on no
 command line. File and variables can be mixed:
 
 ```sh
 export CLAUDE_CODE_OAUTH_TOKEN=...       # Claude Code
-export OPENAI_API_KEY=...                # Codex
+export OPENAI_API_KEY=...                # Codex with an API key
 culmination-docker                       # either host, no token file needed
 ```
 
@@ -77,11 +160,15 @@ identity (`GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`,
 `GIT_COMMITTER_EMAIL`). `culmination-docker` refuses a file that others can
 read or that sits inside the project.
 
-The token goes in only when a container starts (`--env-file`), never into
-an image: the image holds no token, and its build takes none. Never pass
-one with `--build-arg`, `ENV` or `COPY` in a Dockerfile built from this
-image, and never `docker commit` or push a container that has run: a
-sign-in made inside it (`/login`) is stored in that container's files.
+### Never in an image
+
+Tokens go in only when a container starts (`--env-file`, `-e`) and the Codex
+sign-in only as a mounted folder (`-v`), never into an image: the image
+holds no token, and its build takes none. Never pass one with `--build-arg`,
+`ENV` or `COPY` in a Dockerfile built from this image, never copy a Codex
+home into one, and never `docker commit` or push a container that has run: a
+sign-in made inside it (`/login`, `codex login`) is stored in that
+container's files.
 
 ## Run
 
@@ -93,9 +180,10 @@ culmination-docker                       # Claude Code; or culmination-docker ba
 culmination-docker codex                 # Codex: the container sets Culmination up for Codex
 ```
 
-`codex` as the command sets the container up for Codex (signed in from
-`OPENAI_API_KEY`, its sign-in kept only in that container); `CULMINATION_HOST=both`
-sets up both hosts.
+`codex` as the command sets the container up for Codex, signed in with the
+API key from the token file (for a ChatGPT sign-in, use the `docker run`
+command in [Codex signed in with ChatGPT](#codex-signed-in-with-chatgpt-mount-a-sign-in-folder));
+`CULMINATION_HOST=both` sets up both hosts.
 
 It mounts the folder at the same path, so paths in `.culmination/` stay
 true on both sides. Without the script, the same run is:

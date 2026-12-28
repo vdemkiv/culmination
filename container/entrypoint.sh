@@ -71,7 +71,10 @@ for p in $projects; do
 done
 if [ -z "${CULMINATION_SKIP_DEPS:-}" ] && [ -n "$projects" ]; then
   # shellcheck disable=SC2086 # one word per repository
-  as_user culmination-deps $projects || echo "culmination-container: some dependencies did not install (above); the run can still start" >&2
+  # The project's own install scripts never see a token (an npm postinstall
+  # could read and leak it).
+  as_user env -u GH_TOKEN -u GITHUB_TOKEN -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u OPENAI_API_KEY -u CODEX_API_KEY \
+    culmination-deps $projects || echo "culmination-container: some dependencies did not install (above); the run can still start" >&2
 fi
 # The host the runs use: Claude Code (default), Codex, or both
 # (CULMINATION_HOST, which `culmination-docker codex` sets).
@@ -83,9 +86,20 @@ esac
 # Codex signs in from the API key in the environment (the token file of
 # culmination-docker). Its auth file is written in this container's home
 # only, which `docker run --rm` deletes; never into the image or the project.
+# With no key, Codex uses the auth.json of a Codex home mounted as
+# /home/culmination/.codex (a ChatGPT sign-in); a key given here would
+# replace that sign-in, so pass none with such a mount.
 if [ "$host" != claude ] && [ -n "${OPENAI_API_KEY:-${CODEX_API_KEY:-}}" ]; then
   as_user sh -c 'printf "%s\n" "${OPENAI_API_KEY:-$CODEX_API_KEY}" | codex login --with-api-key >/dev/null' ||
     echo "culmination-container: codex could not sign in with the key given (above)" >&2
+fi
+# GitHub: gh reads GH_TOKEN from the environment, and git pushes (backlog
+# claims) go through gh as its credential helper. Only the helper's name is
+# written to this container's ~/.gitconfig; the token stays in the
+# environment and is never written to a file.
+if [ -n "${GH_TOKEN:-}" ]; then
+  as_user gh auth setup-git >/dev/null 2>&1 ||
+    echo "culmination-container: gh could not be set up as git's credential helper" >&2
 fi
 if [ -z "${CULMINATION_SKIP_SETUP:-}" ]; then
   for p in $projects; do

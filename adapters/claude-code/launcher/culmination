@@ -119,9 +119,23 @@ fetch() {
 # CULMINATION_SET_LINK=1, is what moves it to a new version. Only a link (or
 # nothing) is ever replaced, and a failure here never stops the command.
 link="$parent/culmination"
+previous=$(readlink "$link" 2>/dev/null | sed -n 's#^\([^/]*\)/culmination$#\1#p')
 if ! [ "$link" -ef "$exe" ] && { [ -L "$link" ] || ! [ -e "$link" ]; } &&
   { [ -n "${CULMINATION_SET_LINK:-}" ] || ! [ -x "$link" ]; }; then
   ln -sfn "$version/culmination" "$link" 2>/dev/null || true
+fi
+# Issue 160: an install keeps this build and the one the link pointed to
+# before it, and removes older builds. A project whose plugin still names a
+# removed version fetches it again on its next call. Only folders that hold
+# a culmination build are removed, and a failure here never stops the command.
+if [ -n "${CULMINATION_SET_LINK:-}" ] && [ "$link" -ef "$exe" ]; then
+  for old in "$parent"/*/; do
+    old=${old%/}
+    name=${old##*/}
+    case $name in .* | "$version" | "$previous") continue ;; esac
+    case $name in [0-9]*) ;; *) continue ;; esac
+    [ -x "$old/culmination" ] && [ -f "$old/lenses/catalog.json" ] && rm -rf "$old" 2>/dev/null || true
+  done
 fi
 # The same link under the command's older name, only where an earlier install
 # left one: whatever still calls it (a `taskplane` on PATH, say) then runs the

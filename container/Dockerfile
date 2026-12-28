@@ -86,9 +86,10 @@ RUN --mount=type=secret,id=ca,required=false \
     fi
 
 # Databases, build headers the usual Python database drivers compile
-# against, and the tools the harness and lenses call.
+# against, and the tools the harness and lenses call. gh claims backlog
+# items and closes their issues; it signs in only from GH_TOKEN at start.
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
-      git curl ca-certificates jq ripgrep unzip xz-utils less procps openssh-client \
+      git gh curl ca-certificates jq ripgrep unzip xz-utils less procps openssh-client \
       build-essential pkg-config libpq-dev default-libmysqlclient-dev libffi-dev libssl-dev \
       postgresql postgresql-contrib mysql-server \
     && rm -rf /var/lib/apt/lists/*

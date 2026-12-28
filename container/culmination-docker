@@ -1,7 +1,8 @@
 #!/bin/sh
 # culmination-docker: start the Culmination image in the current folder,
 # signed in from a token file kept on this machine only, or from token
-# variables exported in this shell (CLAUDE_CODE_OAUTH_TOKEN, OPENAI_API_KEY).
+# variables exported in this shell (CLAUDE_CODE_OAUTH_TOKEN, OPENAI_API_KEY,
+# GH_TOKEN).
 #
 #   culmination-docker --init        once: paste the token `claude setup-token` printed
 #   culmination-docker --init codex  once, for Codex: paste an OpenAI API key
@@ -13,6 +14,16 @@
 # committed or copied into an image. It reaches the container only as its
 # environment (`docker run --env-file`), never as a file, a build argument or
 # an image layer.
+#
+# How each host signs in (container/README.md, "Sign in"):
+#   Claude Code  CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY), from the file
+#                or the shell; required.
+#   Codex        with this script: OPENAI_API_KEY or CODEX_API_KEY, which the
+#                container turns into a sign-in that --rm deletes.
+#                A ChatGPT sign-in needs no variable but is not done here: run
+#                docker run yourself with a separate, signed-in Codex home
+#                (holding auth.json) mounted writable as
+#                /home/culmination/.codex, and pass no Codex key with it.
 set -eu
 
 env_file=${CULMINATION_DOCKER_ENV:-"$HOME/.culmination/docker.env"}
@@ -51,7 +62,9 @@ fi
 
 # Tokens come from the token file, from variables exported in this shell,
 # or both: CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY for Claude Code,
-# OPENAI_API_KEY or CODEX_API_KEY for Codex. An exported variable is passed
+# OPENAI_API_KEY or CODEX_API_KEY for Codex. GH_TOKEN (optional, for gh and
+# git pushes to GitHub) is only ever taken from this shell, never saved to a
+# file: export GH_TOKEN=$(gh auth token) before the run. An exported variable is passed
 # by name (`-e NAME`), so its value is never on a command line either.
 env_args=
 if [ -f "$env_file" ]; then
@@ -61,9 +74,10 @@ if [ -f "$env_file" ]; then
     *) fail "$env_file can be read by others; run: chmod 600 $env_file" ;;
   esac
   env_args="--env-file $env_file"
+  grep -q "^GH_TOKEN=" "$env_file" && fail "$env_file holds GH_TOKEN; a GitHub token is never saved to a file: remove that line and export GH_TOKEN in this shell instead"
   case $env_file in *" "*) fail "$env_file has a space in its path; set CULMINATION_DOCKER_ENV to a path without one" ;; esac
 fi
-for var in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY; do
+for var in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GH_TOKEN; do
   if printenv "$var" >/dev/null 2>&1; then env_args="$env_args -e $var"; fi
 done
 # Whether a token for one host is given, in the file or the environment.
