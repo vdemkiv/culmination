@@ -41,6 +41,12 @@ FROM mcr.microsoft.com/playwright:v1.66.1-noble
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
+# The month of the build. The toolchain and system layers below are cached
+# between releases (issue 178); a new month rebuilds them, so the image
+# picks up apt and rustup security updates at least monthly (the FROM
+# images are fixed tags: bump them to take a new base).
+ARG BASE_REFRESH=unset
+
 ARG CLAUDE_CODE_VERSION=2.1.358
 ARG CODEX_VERSION=0.180.0
 ARG PLAYWRIGHT_VERSION=1.66.1
@@ -54,12 +60,6 @@ ARG TERRAFORM_SHA256_ARM64=f776c79bfd8ab9c2ddef36a2a2c27b8b44f9cd0ab56f7e6ce1e39
 ARG CARGO_AUDIT_VERSION=0.23.0
 ARG CARGO_AUDIT_SHA256_AMD64=b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59
 ARG CARGO_AUDIT_SHA256_ARM64=00eff3158429b9629abe8748e971f29f99ee53d4cff54a25072cbb15167bdda8
-# The public branch or tag the installer reads Culmination from. Kept in the
-# image too, so a container sets up the same release at start instead of
-# whatever main is then.
-ARG CULMINATION_REF=main
-ENV CULMINATION_REF=${CULMINATION_REF}
-
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
@@ -152,6 +152,15 @@ RUN umask 0000 && npm install -g --no-audit --no-fund "@anthropic-ai/claude-code
     && mkdir -p ~/.claude \
     && printf '%s\n' '{"permissions":{"defaultMode":"bypassPermissions"},"skipDangerousModePermissionPrompt":true}' > ~/.claude/settings.json \
     && printf '%s\n' '{"hasCompletedOnboarding":true,"bypassPermissionsModeAccepted":true}' > ~/.claude.json
+
+# The public branch or tag the installer reads Culmination from. Kept in the
+# image too, so a container sets up the same release at start instead of
+# whatever main is then. Declared here, just before its one use: it changes
+# with every release, and declared at the top it made every layer above
+# (apt, toolchains, npm, the arm64 half under QEMU) rebuild each time
+# (issue 178: 25 of a release's 58 minutes).
+ARG CULMINATION_REF=main
+ENV CULMINATION_REF=${CULMINATION_REF}
 
 # Culmination through its public installer, in a throwaway project: that
 # fetches the build into ~/.culmination/bin and installs every scanner, so a
