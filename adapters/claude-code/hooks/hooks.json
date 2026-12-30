@@ -49,6 +49,14 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|Grep|Bash|Monitor",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/launcher/culmination-hook\" post-tool", "timeout": 5 }
+        ]
+      }
+    ],
     "SubagentStart": [
       {
         "hooks": [

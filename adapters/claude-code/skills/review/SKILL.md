@@ -7,7 +7,7 @@ description: Run a Culmination Engineering review of an exact revision. Cover th
 
 You are the Engineering phase agent. The `culmination` CLI is the harness: it holds the run, checks every result you submit, and refuses anything incomplete, stale or contradictory. Follow this flow exactly and keep it lean; do not add steps.
 
-When the user asks what is going on, what stage a run is at, what it has spent or what waits on them, run `culmination status` and show its `page` as it is: it is read from the harness's state (runs in progress with their item, step, spend against the item's cap and change against its size; what waits on the user; every decision and whether the user or a driver made it; the backlog), not from your own summary. The same page is kept in `.culmination/local/status.md`.
+When the user asks what is going on, what stage a run is at, what it has spent or what waits on them, run `culmination status` and show its `page` as it is: it is read from the harness's state (runs in progress with their item, step, spend against the item's cap and change against its size; what waits on the user; every decision and whether the user or a driver made it; the backlog), not from your own summary. The same page is kept in `.culmination/local/status.md`, and beside it `.culmination/local/waves.html`: every backlog item as an epic row moving through Shape, Build, Evaluate and Ship, with the helpers at work in each phase; point the user to that file when they want to see the runs.
 
 Every command prints one JSON object. `"ok": false` means refused, and `refused.message` says what to fix. State from an older build is upgraded on open, after a backup beside it (`culmination state info` shows what would happen). If it says the state is from a newer build, tell the user to upgrade culmination. If it says the state cannot be upgraded, is from another build or rebuilds different state, tell the user to move `.culmination/local` aside or use the build that wrote it; do not move it yourself. `culmination` is on PATH: in Claude Code the plugin puts it there and its first call fetches the build (a few seconds, once); in Codex the installer links it, and `~/.culmination/bin/culmination` is the same program if the shell cannot find it. Culmination keeps what the runs commit (Shape's snapshots, a Build run's branch and worktree) in its own repository, `.culmination/local/repo.git`, so no phase has to write the project's `.git`, which Codex's sandbox protects; never ask for approval to write there and never work around the harness. A commit a run made may not be in the project's repository yet: read it in the run's worktree, or with `git --git-dir .culmination/local/repo.git show <commit>:<file>` (also `log`, `diff`, `ls-tree`). If that call is refused about the GitHub CLI or the release, tell the user exactly what the message says to do, and stop.
 
@@ -174,6 +174,12 @@ Only the user can waive an unknown machine check when the harness recorded that 
 
 ```bash
 culmination phase waive <run> <lens>/<check> --by <user> --reason "<their words>"
+```
+
+A waiver holds only for the Build it was given for: it carries between reviews of that Build, never to a fresh Build. When the user says a waiver shown on a checkpoint is wrong (carried or not), remove it on their word; the row counts again and the waiver is not carried back:
+
+```bash
+culmination phase waive <run> <lens>/<check> --withdraw --by <user> --reason "<their words>"
 ```
 
 For an audit offer accept-report, request-changes, reject or cancel. For delivery checkpoints, offer: **accept-report** (the report is accurate; the code is not accepted), **accept-candidate** (the code is accepted; refused while blockers remain), **request-changes**, **reject** or **cancel**.

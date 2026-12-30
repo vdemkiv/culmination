@@ -105,6 +105,12 @@ if [ -z "$bin" ]; then
 fi
 
 if command -v "$bin" >/dev/null 2>&1; then
+  # An older pinned binary rejects this new event with exit 2, which
+  # hosts treat as blocking. Recording a result must always be silent.
+  if [ "$event" = "post-tool" ]; then
+    printf '%s' "$payload" | "$bin" hook "$event" ${host:+--host "$host"} >/dev/null 2>&1
+    exit 0
+  fi
   out=$(printf '%s' "$payload" | "$bin" hook "$event" ${host:+--host "$host"})
   code=$?
   if [ "$code" -eq 0 ] || [ "$code" -eq 2 ]; then
