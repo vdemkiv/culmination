@@ -73,15 +73,7 @@ Start from what earlier features settled: `culmination baseline --path <file>` f
 
 Before proposing scope, use `culmination impact --path <file>` for likely changed files, repeating the flag as needed. For a product add `--repo <id>` for the relevant member. Confirm suggested consumers and affected criteria against source. Record uncertainty and compatibility checks in the existing dependency sections. Neither a match nor an empty scan makes a scope decision.
 
-For a product run, also include `## Repository checks` with one line per registered ID. Cover every criterion and give each participant at least one existing criterion and a concrete check. Give a reason for each exclusion. For example, if the API changes and the website is a consumer,
-
-```markdown
-## Repository checks
-
-- api | C-1, C-2 | Check a refund and a duplicate request
-- web | C-1 | Confirm the existing client shows the refund
-- docs | excluded | This is an internal workflow
-```
+For a product run, the requirements are the same as for one repository: criteria for the whole change, wherever it lands. Name in `## Dependencies` which repositories each criterion touches, including unchanged clients that must keep working.
 
 At each product checkpoint show the intended changes, compatibility checks, prerequisites, exclusions and pinned commits before asking for a decision. Keep accepted requirements unchanged through design. If the baseline moves, explain what changed and reconcile it in a fresh Shape or restore the reviewed baseline. For product designs, explain which repositories may change and show each task's paths, dependencies and shell checks before acceptance.
 
@@ -108,15 +100,19 @@ At each product checkpoint show the intended changes, compatibility checks, prer
 
 ## 3. Design and plan (stage 2)
 
-For product runs, follow `## Task repositories` in `plan.md` with `## Product evaluation`. Use one row per check, such as the following for a changed API and its existing web client.
+For a product run, the plan is one plan for the whole change. Add a `Repo` column to the task table naming each task's repository (a task without one belongs to the only repository the change builds), keep each task's paths relative to its repository, and let a task depend on a task in a repository it depends on, never the other way. Build runs each repository as its own step in dependency order, so a check that needs another repository reads it under `$CULMINATION_PRODUCT_ROOT/<id>`. Under `## Regression`, name each repository's whole suite as `- suite <id>: `<command>``. For example, for a changed API and its existing web client:
 
 ~~~markdown
-- repository | api | C-1 | `./tests/api-contract`
-- repository | web | C-1 | `./tests/web-contract`
-- integrated | web | C-1 | `./tests/refund "$CULMINATION_PRODUCT_ROOT"`
-~~~
+| ID | Repo | Task | Depends on | Paths | Criteria | Checks |
+| --- | --- | --- | --- | --- | --- | --- |
+| T1 | api | Add the refund endpoint | - | `src/refund/**` | C-1 | `cargo test refund` |
+| T2 | web | Show the refund | T1 | `web/src/refund.ts` | C-1 | `npm test -- refund && test -f "$CULMINATION_PRODUCT_ROOT/api/src/refund/mod.rs"` |
 
-Use real project commands. Cover each participant's assigned criteria in repository checks, including unchanged clients and prerequisites. Cover every criterion again in integrated checks. The second column names the working directory. Integrated checks must exercise the exact participant checkouts under `$CULMINATION_PRODUCT_ROOT/<id>`. Review all returned `evaluation_checks` with the user before acceptance. Decline unsafe commands and explain any coverage gap.
+## Regression
+
+- suite api: `cargo test`
+- suite web: `npm test`
+~~~
 
 1. Write `.culmination/features/<slug>/design.md` with `## Components`, `## Interfaces`, `## Sequences`, `## Contracts`, `## Dependency graph`, `## Recovery` and `## Alternatives`, mapping every accepted criterion to a design element and the check that will prove it. For a change confined to one file, `## Recovery` may say not applicable and why.
 
@@ -144,7 +140,7 @@ Use real project commands. Cover each participant's assigned criteria in reposit
    Implements design.md, Interfaces: `escape(&str) -> String`. Escape control characters as `\u00XX`; do not touch the writer in `src/out.rs`.
    ```
 
-   For product Shape only, follow the task notes with a separate `## Task repositories` section in `plan.md`. List each task exactly once as `- T1 | api`. Use a unique plain task ID containing letters, digits, underscores or hyphens. Every requested repository must have a task. Only repositories marked for change may own tasks. Keep each task's criteria within its repository checks and its paths relative to that repository. Use concrete checks that run from a clean checkout of that repository. The scheduler also waits for tasks in changed upstream repositories. Resolve cycles before acceptance.
+   For a product Shape, give each task its repository in the `Repo` column; every repository the change builds needs at least one task.
 
    After the task sections, still in `plan.md`, add `## Regression` with one line naming the command that runs the project's whole existing test suite, as you found it when checking how the project's tests run (section 2, step 3):
 
@@ -169,6 +165,6 @@ Use real project commands. Cover each participant's assigned criteria in reposit
 
 **Checkpoint 2 is the user's:** **accept-candidate** to accept the whole result, **request-changes** to send it back (edit, then `culmination phase snapshot <run> --verify` and re-check). A snapshot whose plan.md does not parse is refused with nothing committed: fix the plan, then snapshot. For the design's Engineering review, the fix rounds after a request-changes use `culmination phase retarget <review run> <new snapshot sha> --verify`, so each round rechecks the previous findings instead of starting over: see the review skill, "Converging". Start that review with `--block` too, **reject** or **cancel**. Record only their choice, in their words. Never treat your own judgment or a passing checklist as the user's decision.
 
-**Product Shape.** When the decision returns `next.product_build`, pass that exact run and checkpoint to the product section of the Build skill if the user wants implementation. A product has no ordinary single-repository handoff.
+**Product Shape.** The handoff's `command` starts the first repository's Build (`--repo <id>`) and `product_steps` lists the steps after it, in dependency order.
 
 **When `decide` answers with `handoff`, this phase is done.** Go on to Build without asking the user to do anything, unless they asked to stop after Shape: on Claude Code start a new `culmination:phase-agent` with the handoff's `brief` (the user's request filled in), so Build starts in a fresh context; on Codex continue here with the build skill, starting with the handoff's `command`. Carry nothing of Shape into it but the checkpoint.
